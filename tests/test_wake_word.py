@@ -280,6 +280,18 @@ def test_detector_downloads_model_once_when_file_missing(monkeypatch):
     assert downloads == [["hey_jarvis_v0.1"]]
 
 
+def test_service_transcript_loop_respects_timeout():
+    service = WakeWordService(
+        FakeTranscriptSTT([]), detector=None, backend="transcript"
+    )
+
+    result = service.wait(timeout_s=0.25)
+
+    assert result.detected is False
+    assert result.backend == "transcript"
+    assert result.error is None
+
+
 def test_wake_result_defaults():
     result = WakeResult(detected=True)
     assert result.remainder == ""
