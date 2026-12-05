@@ -49,6 +49,14 @@ def test_window_geometry_is_single_sourced_in_settings():
     assert not hasattr(settings, "LOG_LEVEL")
 
 
+def test_wake_word_settings_are_sane():
+    assert isinstance(settings.WAKE_WORD_ENABLED, bool)
+    assert settings.WAKE_WORD_PHRASE  # non-empty
+    assert settings.WAKE_WORD_BACKEND in {"auto", "openwakeword", "transcript"}
+    assert 0.0 <= settings.WAKE_WORD_THRESHOLD <= 1.0
+    assert settings.WAKE_WORD_TIMEOUT >= 0.0
+
+
 def test_current_settings_are_sane_types():
     assert 0.0 <= settings.AI_TEMPERATURE <= 2.0
     assert settings.AI_MAX_TOKENS >= 1

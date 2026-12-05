@@ -35,6 +35,14 @@ def _default_request_timeout(provider: str) -> float:
     """Local models need longer than cloud APIs for cold loads + generation."""
     return 120.0 if provider == "ollama" else 30.0
 
+
+def _env_bool(name: str, default: bool = False) -> bool:
+    """Parse a boolean env var; anything unrecognized falls back to *default*."""
+    raw = os.getenv(name)
+    if raw is None or not str(raw).strip():
+        return default
+    return str(raw).strip().lower() in {"1", "true", "yes", "on"}
+
 # ═════════════════════════════════════════════════════════════════════
 #  IDENTITY
 # ═════════════════════════════════════════════════════════════════════
@@ -118,6 +126,19 @@ TTS_VOLUME = 1.0        # 0.0 – 1.0
 TTS_VOICE_INDEX = 1     # System dependent
 STT_TIMEOUT = 5         # seconds to wait for speech
 STT_PHRASE_LIMIT = 10   # max seconds per phrase
+
+# Wake word ("Hey JARVIS") — opt-in passive listening. Backend "auto" prefers
+# the openWakeWord keyword model when installed, else transcript matching.
+WAKE_WORD_ENABLED = _env_bool("WAKE_WORD_ENABLED", False)
+WAKE_WORD_PHRASE = os.getenv("WAKE_WORD_PHRASE", "hey jarvis").strip().lower() or "hey jarvis"
+_raw_wake_backend = os.getenv("WAKE_WORD_BACKEND", "auto").strip().lower()
+WAKE_WORD_BACKEND = (
+    _raw_wake_backend if _raw_wake_backend in {"auto", "openwakeword", "transcript"} else "auto"
+)
+if WAKE_WORD_BACKEND != _raw_wake_backend:
+    print(f"[Settings] Unknown WAKE_WORD_BACKEND={_raw_wake_backend!r}; using 'auto'")
+WAKE_WORD_THRESHOLD = _env_number("WAKE_WORD_THRESHOLD", 0.5, float, minimum=0.0, maximum=1.0)
+WAKE_WORD_TIMEOUT = _env_number("WAKE_WORD_TIMEOUT", 0.0, float, minimum=0.0)  # 0 = wait indefinitely
 
 # ═════════════════════════════════════════════════════════════════════
 #  MEMORY
