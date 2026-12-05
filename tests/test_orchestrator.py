@@ -676,6 +676,22 @@ def test_offline_message_is_provider_aware(monkeypatch):
     assert "OPENAI_API_KEY" in cloud_msg
 
 
+def test_offline_knowledge_base_uses_word_boundaries(monkeypatch):
+    orchestrator = make_orchestrator()
+    monkeypatch.setattr(settings, "AI_PROVIDER", "openai")
+
+    # "rain" contains "ai" — must NOT return the AI definition anymore.
+    assert not orchestrator._offline_response("explain rain").startswith(
+        "AI simulates"
+    )
+    assert orchestrator._offline_response("what is python").startswith(
+        "Python is a high-level"
+    )
+    assert orchestrator._offline_response("tell me about javascript").startswith(
+        "JavaScript powers"
+    )
+
+
 def test_get_status_reports_actual_subsystem_availability():
     orchestrator = make_orchestrator()
     orchestrator._ai_provider_status = "fallback"

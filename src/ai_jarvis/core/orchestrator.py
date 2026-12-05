@@ -371,7 +371,8 @@ class JarvisOrchestrator:
             "jarvis": "JARVIS is your personal AI assistant, inspired by Iron Man.",
         }
         for key, answer in kb.items():
-            if key in lower:
+            # Word boundaries: substring matching made "rain"/"wait" hit "ai".
+            if re.search(rf"\b{key}\b", lower):
                 return answer
 
         if AI_PROVIDER == "ollama":
