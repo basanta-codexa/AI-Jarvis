@@ -39,7 +39,9 @@ def status_line(status: dict) -> str:
     }.get(ai, "Offline mode")
     mic = "mic ready" if status.get("stt") == "online" else "no mic"
     memory = "memory on" if status.get("memory", {}).get("vector_memory") == "online" else "memory basic"
-    return f"{base} · {mic} · {memory}"
+    facts = status.get("memory", {}).get("structured_memories", 0) or 0
+    suffix = f" · {facts} fact{'s' if facts != 1 else ''}" if facts else ""
+    return f"{base} · {mic} · {memory}{suffix}"
 
 
 def _lerp(a: str, b: str, t: float) -> str:

@@ -3,11 +3,11 @@ from unittest.mock import Mock
 from ai_jarvis.ui.gui import JarvisGUI, status_line
 
 
-def make_status(ai="offline", stt="offline", vector="offline"):
+def make_status(ai="offline", stt="offline", vector="offline", facts=0):
     return {
         "ai": ai,
         "stt": stt,
-        "memory": {"vector_memory": vector},
+        "memory": {"vector_memory": vector, "structured_memories": facts},
     }
 
 
@@ -64,6 +64,12 @@ def test_safe_after_still_schedules_close_while_closing():
     gui = _gui_with_fake_root(closing=True)
     gui._safe_after(0, Mock())
     gui.root.after.assert_called_once()
+
+
+def test_status_line_reports_stored_fact_count():
+    assert status_line(make_status(facts=1)).endswith("· 1 fact")
+    assert status_line(make_status(facts=12)).endswith("· 12 facts")
+    assert "fact" not in status_line(make_status(facts=0))
 
 
 def test_status_line_notes_missing_mic_and_basic_memory():
