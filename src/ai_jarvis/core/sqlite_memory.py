@@ -39,6 +39,16 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 CREATE INDEX IF NOT EXISTS idx_tasks_status_due
     ON tasks(status, due_at);
+CREATE TABLE IF NOT EXISTS action_logs (
+    id TEXT PRIMARY KEY,
+    tool_name TEXT NOT NULL,
+    input_json TEXT,
+    result_json TEXT,
+    approved INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_action_logs_created
+    ON action_logs(created_at);
 """
 
 
@@ -178,6 +188,35 @@ class SQLiteMemoryStore:
             )
             self._conn.commit()
             return cursor.rowcount > 0
+
+    # ── Audit log (Stage 12 foundation) ─────────────────────────────
+
+    def log_action(
+        self,
+        tool_name: str,
+        input_json: str | None = None,
+        result_json: str | None = None,
+        approved: int = 1,
+    ) -> str:
+        log_id = uuid.uuid4().hex
+        created_at = datetime.now(timezone.utc).isoformat()
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO action_logs (id, tool_name, input_json, result_json, approved, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (log_id, tool_name, input_json, result_json, approved, created_at),
+            )
+            self._conn.commit()
+        return log_id
+
+    def list_action_logs(self, limit: int = 20) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id, tool_name, input_json, result_json, approved, created_at"
+                " FROM action_logs ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [dict(row) for row in rows]
 
     def forget_all(self) -> None:
         with self._lock:

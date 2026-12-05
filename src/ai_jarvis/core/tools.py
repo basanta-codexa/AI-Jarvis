@@ -6,6 +6,7 @@ chat-completions request happens in the next step.
 from __future__ import annotations
 
 import concurrent.futures
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable
@@ -24,8 +25,10 @@ class ToolSpec:
 class ToolRegistry:
     """Small registry with OpenAI-compatible schemas and a fail-soft dispatcher."""
 
-    def __init__(self) -> None:
+    def __init__(self, audit_store=None) -> None:
         self._tools: dict[str, ToolSpec] = {}
+        # Optional sink with log_action(tool, input_json, result_json).
+        self.audit_store = audit_store
 
     def register(self, spec: ToolSpec) -> None:
         self._tools[spec.name] = spec
@@ -50,6 +53,19 @@ class ToolRegistry:
             for spec in self._tools.values()
         ]
 
+    def _audit(self, name: str, args: dict, result: str) -> None:
+        store = getattr(self, "audit_store", None)
+        if store is None:
+            return
+        try:
+            store.log_action(
+                name,
+                json.dumps(args, default=str)[:2000],
+                str(result)[:2000],
+            )
+        except Exception:
+            pass  # auditing must never break tool execution
+
     def dispatch(self, name: str, arguments: dict | None = None) -> str:
         spec = self._tools.get(name)
         if spec is None:
@@ -57,18 +73,21 @@ class ToolRegistry:
         args = arguments or {}
         try:
             if spec.timeout_s is None:
-                return str(spec.handler(**args))
-            executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
-            try:
-                future = executor.submit(spec.handler, **args)
-                return str(future.result(timeout=spec.timeout_s))
-            except concurrent.futures.TimeoutError:
-                return f"Tool {name} timed out after {spec.timeout_s:g}s"
-            finally:
-                # Do not join a stuck worker; let it finish in background.
-                executor.shutdown(wait=False)
+                result = str(spec.handler(**args))
+            else:
+                executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+                try:
+                    future = executor.submit(spec.handler, **args)
+                    result = str(future.result(timeout=spec.timeout_s))
+                except concurrent.futures.TimeoutError:
+                    result = f"Tool {name} timed out after {spec.timeout_s:g}s"
+                finally:
+                    # Do not join a stuck worker; let it finish in background.
+                    executor.shutdown(wait=False)
         except Exception as exc:
-            return f"Tool {name} failed: {type(exc).__name__}: {exc}"
+            result = f"Tool {name} failed: {type(exc).__name__}: {exc}"
+        self._audit(name, args, result)
+        return result
 
 
 def _string_arg(name: str, description: str) -> dict:
@@ -81,7 +100,8 @@ def _string_arg(name: str, description: str) -> dict:
 
 def build_default_registry(orchestrator) -> ToolRegistry:
     """Register the capabilities already available in JARVIS."""
-    registry = ToolRegistry()
+    sqlite_store = getattr(getattr(orchestrator, "memory", None), "_sqlite", None)
+    registry = ToolRegistry(audit_store=sqlite_store)
     memory = orchestrator.memory
 
     def get_time() -> str:

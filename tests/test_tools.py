@@ -45,6 +45,29 @@ def test_consequential_tools_require_approval():
     assert registry.approval_required("no_such_tool") is False
 
 
+def test_dispatch_writes_audit_log_entry():
+    calls = []
+
+    class FakeAudit:
+        def log_action(self, tool, input_json, result_json, approved=1):
+            calls.append((tool, input_json, result_json))
+
+    registry = ToolRegistry(audit_store=FakeAudit())
+    registry.register(ToolSpec(
+        "ping", "Check connectivity.", {}, lambda: "pong",
+    ))
+
+    assert registry.dispatch("ping") == "pong"
+    assert calls == [("ping", "{}", "pong")]
+
+    # Default registry wires the orchestrator's SQLite store as audit sink.
+    orch = make_orchestrator()
+    fake_store = FakeAudit()
+    orch.memory._sqlite = fake_store
+    default_registry = build_default_registry(orch)
+    assert default_registry.audit_store is fake_store
+
+
 def test_dispatch_enforces_per_tool_timeout_budget():
     import time
 

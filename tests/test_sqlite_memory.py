@@ -113,6 +113,19 @@ def test_tasks_delete_and_validation(tmp_path):
     store.close()
 
 
+def test_action_log_roundtrip(tmp_path):
+    store = make_store(tmp_path)
+    store.log_action("get_time", "{}", "The current local time is 1 PM.")
+    store.log_action("whatsapp_send", '{"message": "hi"}', "sent", approved=0)
+
+    logs = store.list_action_logs()
+
+    assert [row["tool_name"] for row in logs] == ["whatsapp_send", "get_time"]
+    assert logs[0]["approved"] == 0
+    assert logs[0]["created_at"]
+    store.close()
+
+
 def test_add_validates_input(tmp_path):
     store = make_store(tmp_path)
     with pytest.raises(ValueError):
