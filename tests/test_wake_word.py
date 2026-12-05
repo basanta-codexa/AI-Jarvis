@@ -219,6 +219,20 @@ def test_service_creates_frame_detector_lazily(monkeypatch):
     assert created == [0.5]              # built exactly once, on first wait
 
 
+def test_service_explicit_transcript_backend_ignores_frame_detector():
+    stt = FakeTranscriptSTT(["hey jarvis open notepad"])
+    service = WakeWordService(
+        stt, detector=make_frame_detector([0.9]), backend="transcript"
+    )
+
+    result = service.wait()
+
+    assert result.detected is True
+    assert result.backend == "transcript"
+    assert result.remainder == "open notepad"
+    assert service.backend_name == "transcript"
+
+
 def test_wake_result_defaults():
     result = WakeResult(detected=True)
     assert result.remainder == ""

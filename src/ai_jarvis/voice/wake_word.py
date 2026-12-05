@@ -124,6 +124,8 @@ class WakeWordService:
 
     @property
     def backend_name(self) -> str:
+        if self._backend == "transcript":
+            return "transcript"
         if self._frame_available:
             return getattr(self._detector, "backend_name", "openwakeword")
         if self._backend == "openwakeword":
@@ -132,11 +134,14 @@ class WakeWordService:
 
     @property
     def is_available(self) -> bool:
+        # Every backend ultimately needs the microphone stream.
+        if not getattr(self.stt, "is_available", False):
+            return False
+        if self._backend == "transcript":
+            return True
         if self._frame_available:
             return True
-        if self._backend == "openwakeword":
-            return False
-        return bool(getattr(self.stt, "is_available", False))
+        return self._backend != "openwakeword"
 
     @property
     def unavailable_reason(self) -> str:
@@ -151,7 +156,7 @@ class WakeWordService:
 
     def wait(self, should_continue=None, timeout_s: float | None = None) -> WakeResult:
         self._ensure_detector()
-        if self._frame_available:
+        if self._backend in {"auto", "openwakeword"} and self._frame_available:
             detected = self.stt.wait_for_wake_word(
                 self._detector, should_continue=should_continue, timeout_s=timeout_s
             )
