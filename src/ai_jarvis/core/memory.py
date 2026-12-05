@@ -89,6 +89,11 @@ _COMMAND_PREFIXES = (
 )
 
 
+def _fact_key(text: str) -> str:
+    """Normalized identity of a fact, ignoring case and punctuation."""
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", text.lower())).strip()
+
+
 def _clean_fact_value(value: str) -> str | None:
     first_sentence = re.split(r"[.!?](?:\s|$)", value.strip())[0].strip()
     cleaned = first_sentence.strip().strip(",").strip()
@@ -146,6 +151,9 @@ class MemorySystem:
         except Exception as e:
             print(f"[Memory] SQLite store unavailable: {e}")
             self._sqlite = None
+        # Dedupe guard: the same fact can arrive via explicit "remember",
+        # auto-extraction, and the AI's remember_fact tool in one turn.
+        self._fact_keys = {_fact_key(note) for note in self._fallback_notes}
 
         if VECTOR_MEMORY_ENABLED and _VECTOR_AVAILABLE:
             self._init_vector()
@@ -240,6 +248,11 @@ class MemorySystem:
 
     def remember(self, text: str, metadata: dict | None = None) -> str:
         """Store a fact in vector memory (or fallback list)."""
+        key = _fact_key(text)
+        if key and key in self._fact_keys:
+            return f"Already noted: {text[:60]}"
+        if key:
+            self._fact_keys.add(key)
         # Always keep a durable structured copy in SQLite (best effort).
         if self._sqlite is not None:
             try:
@@ -290,6 +303,7 @@ class MemorySystem:
         could not be wiped. Conversation history is cleared either way.
         """
         self._fallback_notes = []
+        self._fact_keys = set()
         sqlite_error = None
         if self._sqlite is not None:
             try:

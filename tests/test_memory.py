@@ -131,6 +131,23 @@ def test_extract_durable_fact_ignores_questions_commands_and_transience():
         assert extract_durable_fact(text) is None, text
 
 
+def test_remember_deduplicates_fact_across_paths_and_punctuation(monkeypatch, tmp_path):
+    memory = make_memory(monkeypatch, tmp_path)
+
+    first = memory.remember("My favourite tea is jasmine.")
+    # Same fact via another path (AI tool), different punctuation/case.
+    second = memory.remember("my favourite tea is jasmine")
+
+    assert first.startswith("Noted:")
+    assert second.startswith("Already noted:")
+    assert memory._sqlite.count() == 1
+
+    # Dedupe also survives restart (keys rebuilt from stored facts).
+    restarted = make_memory(monkeypatch, tmp_path)
+    assert restarted.remember("MY FAVOURITE TEA IS JASMINE").startswith("Already noted:")
+    assert restarted._sqlite.count() == 1
+
+
 def test_fallback_recall_respects_result_limit(monkeypatch, tmp_path):
     memory = make_memory(monkeypatch, tmp_path)
     for note in ("tea one", "tea two", "tea three"):
