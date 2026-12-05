@@ -230,6 +230,13 @@ def test_parse_accepts_common_mishearings():
     assert parse_wake_command("hay jarvis") == (True, "")
 
 
+def test_parse_supports_custom_phrase():
+    assert parse_wake_command(
+        "hey computer open notepad", phrase="hey computer"
+    ) == (True, "open notepad")
+    assert parse_wake_command("hey computer open notepad") == (False, "")
+
+
 def test_parse_handles_tabs_and_extra_spaces():
     assert parse_wake_command("hey\tjarvis   what   time") == (True, "what time")
     assert parse_wake_command("...hey jarvis, open notepad") == (
