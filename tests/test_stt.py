@@ -221,6 +221,16 @@ def test_calibration_preserves_speech_that_starts_during_calibration():
     assert all(stt._rms(block) == 2000 for block in pre_frames)
 
 
+def test_calibration_quiet_room_uses_floor_and_no_pre_frames():
+    instance = make_stt_instance()
+    stream = FakeStream([50] * 20)
+
+    threshold, pre_frames = instance._calibrate_with_frames(stream, force=True)
+
+    assert threshold == stt.NOISE_FLOOR
+    assert pre_frames == []
+
+
 def test_listen_prepends_calibration_speech_frames(monkeypatch):
     from types import SimpleNamespace as NS
 
