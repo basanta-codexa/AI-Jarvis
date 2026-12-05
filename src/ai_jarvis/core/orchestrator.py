@@ -220,10 +220,14 @@ class JarvisOrchestrator:
                     request_kwargs["tools"] = tools.schemas()
                     messages[0]["content"] += (
                         "\n\nUse your tools when they fit: remember_fact when the user states "
-                        "something to remember, recall_facts when they ask what you know about "
-                        "them, get_time/get_date for clock questions, open_target/search_web for "
-                        "actions, whatsapp_* for WhatsApp requests, and request_shutdown only "
-                        "when they clearly want to exit. Prefer a tool over guessing."
+                        "something to remember, get_time/get_date for clock questions, "
+                        "open_target/search_web for actions, whatsapp_* for WhatsApp requests, "
+                        "and request_shutdown only when they clearly want to exit. "
+                        "Prefer a tool over guessing live or personal facts. "
+                        "recall_facts is ONLY for questions about the user personally or what "
+                        "you remember about them — never for general knowledge or world facts; "
+                        "answer those directly. If a tool result does not help answer, answer "
+                        "from your own knowledge instead of asking the user what to do next."
                     )
 
                 response = await client.chat.completions.create(**request_kwargs)

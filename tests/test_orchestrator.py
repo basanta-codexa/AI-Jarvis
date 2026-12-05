@@ -157,6 +157,11 @@ def test_ai_fallback_sends_tool_schemas_when_registry_present(monkeypatch):
 
     assert create.call_args.kwargs["tools"] == registry.schemas()
     assert "Use your tools when they fit" in create.call_args.kwargs["messages"][0]["content"]
+    # Personal-memory tools must not be used for general knowledge (observed
+    # with llama3.2:3b answering a moon question by recalling user memories).
+    prompt = create.call_args.kwargs["messages"][0]["content"]
+    assert "recall_facts is ONLY for questions about the user personally" in prompt
+    assert "never for general knowledge" in prompt
 
 
 def test_ai_fallback_does_not_send_tools_when_no_registry(monkeypatch):
@@ -489,6 +494,9 @@ def test_ai_fallback_reports_provider_error_and_uses_offline_response(monkeypatc
 def test_ai_fallback_reports_unconfigured_provider(monkeypatch):
     orchestrator = make_orchestrator()
     monkeypatch.setattr(settings, "OPENAI_API_KEY", "")
+    # Pin a cloud provider: with a local .env set to ollama, an empty key
+    # alone no longer means "unconfigured" (and would hit the real model).
+    monkeypatch.setattr(settings, "AI_PROVIDER", "openai")
     orchestrator._offline_response = Mock(return_value="Offline answer.")
 
     response = asyncio.run(orchestrator._ai_fallback("Explain Python"))
