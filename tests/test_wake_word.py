@@ -1,3 +1,5 @@
+from unittest.mock import Mock
+
 import numpy as np
 
 from ai_jarvis.voice.wake_word import (
@@ -50,6 +52,19 @@ def test_detector_detects_at_or_above_threshold():
     frame = np.zeros(1280, dtype=np.int16)
     assert make_frame_detector([0.5]).feed(frame) is True
     assert make_frame_detector([0.49]).feed(frame) is False
+
+
+def test_detector_reset_clears_partial_buffer_and_model_state():
+    detector = make_frame_detector([0.9])
+    detector.feed(np.zeros(480, dtype=np.int16))
+    assert detector._buffer.size == 480
+
+    reset = Mock()
+    detector._model.reset = reset
+    detector.reset()
+
+    assert detector._buffer.size == 0
+    reset.assert_called_once()
 
 
 def test_wake_result_defaults():
