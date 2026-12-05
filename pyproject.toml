@@ -21,6 +21,9 @@ dependencies = [
 vector = [
     "chromadb>=0.5.0",
 ]
+voice = [
+    "openwakeword>=0.6.0",
+]
 dev = [
     "pytest>=8.0.0,<9",
     "black>=24.0.0",
