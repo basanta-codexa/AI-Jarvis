@@ -486,4 +486,5 @@ class JarvisOrchestrator:
 
     def shutdown(self):
         """Clean shutdown."""
+        self._wake_word_enabled = False
         self.tts.shutdown()

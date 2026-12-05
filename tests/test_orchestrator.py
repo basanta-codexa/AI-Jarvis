@@ -794,6 +794,17 @@ def test_set_wake_word_enabled_refuses_when_unavailable():
     assert any("Wake word unavailable" in str(n) for n in notes)
 
 
+def test_shutdown_disables_wake_word():
+    orchestrator = make_orchestrator()
+    orchestrator._wake_word_enabled = True
+    orchestrator.tts.shutdown = Mock()
+
+    orchestrator.shutdown()
+
+    assert orchestrator._wake_word_enabled is False
+    orchestrator.tts.shutdown.assert_called_once()
+
+
 def test_get_status_reports_actual_subsystem_availability():
     orchestrator = make_orchestrator()
     orchestrator._ai_provider_status = "fallback"
