@@ -54,6 +54,16 @@ def test_detector_detects_at_or_above_threshold():
     assert make_frame_detector([0.49]).feed(frame) is False
 
 
+def test_detector_tolerates_empty_or_missing_scores():
+    from types import SimpleNamespace
+
+    frame = np.zeros(1280, dtype=np.int16)
+    for scores in ({}, None):
+        detector = make_frame_detector([0.9])
+        detector._model = SimpleNamespace(predict=lambda chunk, s=scores: s)
+        assert detector.feed(frame) is False
+
+
 def test_detector_reset_clears_partial_buffer_and_model_state():
     detector = make_frame_detector([0.9])
     detector.feed(np.zeros(480, dtype=np.int16))
