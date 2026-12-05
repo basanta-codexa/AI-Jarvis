@@ -3,7 +3,7 @@ from unittest.mock import Mock
 import numpy as np
 
 from ai_jarvis.voice.wake_word import (
-    OpenWakeWordDetector, WakeResult, parse_wake_command,
+    OpenWakeWordDetector, WakeResult, WakeWordService, parse_wake_command,
 )
 
 
@@ -65,6 +65,48 @@ def test_detector_reset_clears_partial_buffer_and_model_state():
 
     assert detector._buffer.size == 0
     reset.assert_called_once()
+
+
+class FakeFrameSTT:
+    is_available = True
+    unavailable_reason = ""
+    last_error = None
+
+    def __init__(self, detected=True):
+        self._detected = detected
+        self.wait_calls = []
+
+    def wait_for_wake_word(self, detector, should_continue=None, timeout_s=None):
+        self.wait_calls.append((detector, should_continue, timeout_s))
+        return self._detected
+
+    def listen(self):
+        return None
+
+
+def test_service_prefers_available_frame_detector():
+    stt = FakeFrameSTT(detected=True)
+    detector = make_frame_detector([0.9])
+    service = WakeWordService(stt, detector=detector, backend="auto")
+
+    result = service.wait(timeout_s=12)
+
+    assert result.detected is True
+    assert result.backend == "openwakeword"
+    assert stt.wait_calls[0][2] == 12
+
+
+def test_service_falls_back_to_transcript_backend_name():
+    unavailable = OpenWakeWordDetector.__new__(OpenWakeWordDetector)
+    unavailable.is_available = False
+    unavailable.backend_name = "openwakeword"
+    unavailable.unavailable_reason = "openWakeWord unavailable (no model)"
+    service = WakeWordService(
+        FakeFrameSTT(), detector=unavailable, backend="auto"
+    )
+
+    assert service.backend_name == "transcript"
+    assert service.is_available is True
 
 
 def test_wake_result_defaults():

@@ -84,6 +84,72 @@ class OpenWakeWordDetector:
         return detected
 
 
+class WakeWordService:
+    """Chooses the frame detector when available, else transcript matching."""
+
+    def __init__(
+        self,
+        stt,
+        *,
+        detector=None,
+        backend: str = "auto",
+        phrase: str = "hey jarvis",
+        threshold: float = 0.5,
+    ):
+        self.stt = stt
+        self.phrase = phrase
+        self._backend = backend
+        self._detector = detector
+        if self._detector is None and backend in {"auto", "openwakeword"}:
+            self._detector = OpenWakeWordDetector(threshold=threshold)
+
+    @property
+    def _frame_available(self) -> bool:
+        return bool(
+            self._detector is not None
+            and getattr(self._detector, "is_available", False)
+        )
+
+    @property
+    def backend_name(self) -> str:
+        if self._frame_available:
+            return getattr(self._detector, "backend_name", "openwakeword")
+        if self._backend == "openwakeword":
+            return "openwakeword"
+        return "transcript"
+
+    @property
+    def is_available(self) -> bool:
+        if self._frame_available:
+            return True
+        if self._backend == "openwakeword":
+            return False
+        return bool(getattr(self.stt, "is_available", False))
+
+    @property
+    def unavailable_reason(self) -> str:
+        if self.is_available:
+            return ""
+        if self._backend == "openwakeword" and self._detector is not None:
+            return getattr(self._detector, "unavailable_reason", "") or "openWakeWord unavailable"
+        return getattr(self.stt, "unavailable_reason", "") or "microphone unavailable"
+
+    def wait(self, should_continue=None, timeout_s: float | None = None) -> WakeResult:
+        if self._frame_available:
+            detected = self.stt.wait_for_wake_word(
+                self._detector, should_continue=should_continue, timeout_s=timeout_s
+            )
+            return WakeResult(
+                detected=detected,
+                remainder="",
+                backend=self.backend_name,
+                error=None if detected else getattr(self.stt, "last_error", None),
+            )
+        if self._backend == "openwakeword":
+            return WakeResult(False, "", "openwakeword", self.unavailable_reason)
+        return WakeResult(False, "", "transcript", None)  # transcript loop next commit
+
+
 def _normalize(text: str) -> str:
     lowered = re.sub(r"[^a-z0-9 ]", " ", (text or "").lower())
     return re.sub(r"\s+", " ", lowered).strip()
