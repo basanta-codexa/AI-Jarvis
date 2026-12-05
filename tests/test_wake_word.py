@@ -233,6 +233,16 @@ def test_service_explicit_transcript_backend_ignores_frame_detector():
     assert service.backend_name == "transcript"
 
 
+def test_service_transcript_loop_respects_stop_flag():
+    stt = FakeTranscriptSTT(["hey jarvis"])
+    service = WakeWordService(stt, detector=None, backend="transcript")
+
+    result = service.wait(should_continue=lambda: False)
+
+    assert result.detected is False
+    assert stt._utterances == ["hey jarvis"]  # listen() never called
+
+
 def test_wake_result_defaults():
     result = WakeResult(detected=True)
     assert result.remainder == ""
