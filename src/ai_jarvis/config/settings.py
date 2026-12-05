@@ -40,8 +40,8 @@ FULL_NAME = "Just A Rather Very Intelligent System"
 # ═════════════════════════════════════════════════════════════════════
 #  AI / LLM PROVIDERS (OpenAI, OpenRouter, Grok, or Groq)
 # ═════════════════════════════════════════════════════════════════════
-# Provider: "openai", "openrouter", "grok", or "groq"
-_VALID_PROVIDERS = ("openai", "openrouter", "grok", "groq")
+# Provider: "ollama" (free, local), "openai", "openrouter", "grok", or "groq"
+_VALID_PROVIDERS = ("ollama", "openai", "openrouter", "grok", "groq")
 _raw_provider = os.getenv("AI_PROVIDER", "openai").strip().lower()
 AI_PROVIDER = _raw_provider if _raw_provider in _VALID_PROVIDERS else "openai"
 if AI_PROVIDER != _raw_provider:
@@ -54,9 +54,13 @@ OPENAI_BASE_URL_OPENROUTER = "https://openrouter.ai/api/v1"
 OPENAI_BASE_URL_GROK = "https://api.x.ai/v1"
 OPENAI_BASE_URL_GROQ = "https://api.groq.com/openai/v1"
 OPENAI_BASE_URL_OPENAI = "https://api.openai.com/v1"
+# Ollama runs locally and is free; no real API key/credits are needed.
+OPENAI_BASE_URL_OLLAMA = "http://127.0.0.1:11434/v1"
 
 # Resolve base URL based on provider
-if AI_PROVIDER == "grok":
+if AI_PROVIDER == "ollama":
+    OPENAI_BASE_URL = OPENAI_BASE_URL_OLLAMA
+elif AI_PROVIDER == "grok":
     OPENAI_BASE_URL = OPENAI_BASE_URL_GROK
 elif AI_PROVIDER == "groq":
     OPENAI_BASE_URL = OPENAI_BASE_URL_GROQ

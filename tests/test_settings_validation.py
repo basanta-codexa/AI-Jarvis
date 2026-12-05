@@ -24,6 +24,11 @@ def test_env_number_uses_default_for_out_of_range(monkeypatch):
     assert settings._env_number("AI_MAX_TOKENS", 600, int, minimum=1) == 600
 
 
+def test_ollama_is_a_valid_local_provider():
+    assert "ollama" in settings._VALID_PROVIDERS
+    assert settings.OPENAI_BASE_URL_OLLAMA == "http://127.0.0.1:11434/v1"
+
+
 def test_current_settings_are_sane_types():
     assert 0.0 <= settings.AI_TEMPERATURE <= 2.0
     assert settings.AI_MAX_TOKENS >= 1

@@ -501,6 +501,36 @@ def test_ai_fallback_reports_unconfigured_provider(monkeypatch):
     orchestrator._offline_response.assert_called_once_with("Explain Python")
 
 
+def test_ai_fallback_uses_ollama_without_any_api_key(monkeypatch):
+    orchestrator = make_orchestrator()
+    request = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content="Local answer."))]
+    )
+
+    async def create_response(**_kwargs):
+        return request
+
+    async def close_client():
+        pass
+
+    client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create_response)),
+        close=close_client,
+    )
+    client_init = Mock(return_value=client)
+    monkeypatch.setattr(orchestrator_module, "AsyncOpenAI", client_init)
+    # Free local brain: provider=ollama and NO key/credits at all.
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", "")
+    monkeypatch.setattr(settings, "AI_PROVIDER", "ollama")
+    monkeypatch.setattr(settings, "OPENAI_BASE_URL", settings.OPENAI_BASE_URL_OLLAMA)
+
+    response = asyncio.run(orchestrator._ai_fallback("Explain Python"))
+
+    assert response == "Local answer."
+    assert client_init.call_args.kwargs["api_key"] == "ollama"
+    assert client_init.call_args.kwargs["base_url"] == "http://127.0.0.1:11434/v1"
+
+
 def test_get_status_reports_actual_subsystem_availability():
     orchestrator = make_orchestrator()
     orchestrator._ai_provider_status = "fallback"

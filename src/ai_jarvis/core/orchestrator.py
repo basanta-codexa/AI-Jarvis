@@ -63,8 +63,11 @@ class JarvisOrchestrator:
 
         self._listening = False
         self.request_shutdown = False     # set by the exit skill; host apps poll it
+        # Ollama is local and keyless, so it counts as configured with no key.
         self._ai_provider_status = (
-            "configured" if settings.OPENAI_API_KEY else "offline"
+            "configured"
+            if settings.OPENAI_API_KEY or settings.AI_PROVIDER == "ollama"
+            else "offline"
         )
 
         print(f"[Jarvis] Orchestrator initialized with {len(self.plugins.skills)} skills")
@@ -150,7 +153,7 @@ class JarvisOrchestrator:
 
     async def _ai_fallback(self, text: str) -> str:
         """AI-powered response for open-ended questions."""
-        if not settings.OPENAI_API_KEY:
+        if not settings.OPENAI_API_KEY and settings.AI_PROVIDER != "ollama":
             self._ai_provider_status = "offline"
             self.on_message(
                 "system",
@@ -160,7 +163,8 @@ class JarvisOrchestrator:
 
         try:
             client = AsyncOpenAI(
-                api_key=settings.OPENAI_API_KEY,
+                # Ollama's local API ignores the key; the SDK just needs one.
+                api_key=settings.OPENAI_API_KEY or "ollama",
                 base_url=settings.OPENAI_BASE_URL,
                 timeout=settings.AI_REQUEST_TIMEOUT,
                 max_retries=settings.AI_MAX_RETRIES,
@@ -344,7 +348,9 @@ class JarvisOrchestrator:
             "memory": self.memory.get_stats(),
             "ai": getattr(
                 self, "_ai_provider_status",
-                "configured" if settings.OPENAI_API_KEY else "offline",
+                "configured"
+                if settings.OPENAI_API_KEY or settings.AI_PROVIDER == "ollama"
+                else "offline",
             ),
             "tts": "online" if self.tts.is_available else "offline",
             "stt": "online" if self.stt.is_available else "offline",
