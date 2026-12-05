@@ -17,6 +17,22 @@ def _slug(topic: str) -> str:
     return slug or "report"
 
 
+def _report_preview(summary, quick, live, topic: str) -> str:
+    """One clean sentence for the spoken/chat reply.
+
+    Preference: summary → quick answer → first live-result line → topic.
+    Whitespace (incl. newlines between results) is collapsed and the
+    preview is capped so TTS never reads a raw multi-result blob.
+    """
+    candidate = summary or quick or None
+    if candidate is None and live:
+        candidate = next((ln for ln in live.splitlines() if ln.strip()), None)
+    text = " ".join((candidate or topic).split())
+    if len(text) > 160:
+        return text[:160].rsplit(" ", 1)[0].rstrip(".,;:") + "…"
+    return text.rstrip(".") + "."
+
+
 class ResearchSkill(BaseSkill):
     name = "research"
     description = "Research a topic across sources and save a report"
@@ -71,8 +87,8 @@ class ResearchSkill(BaseSkill):
         path = reports_dir / f"{_slug(topic)}.md"
         path.write_text("\n".join(sections), encoding="utf-8")
 
-        preview = (summary or quick or live or topic).split(". ")[0]
+        preview = _report_preview(summary, quick, live, topic)
         return SkillResult(
             success=True,
-            response=f"Research saved to {path}. {preview}.",
+            response=f"Research saved to {path}. {preview}",
         )

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 from ai_jarvis.core.plugin_manager import PluginManager
 from ai_jarvis.skills import research as research_module
-from ai_jarvis.skills.research import ResearchSkill
+from ai_jarvis.skills.research import ResearchSkill, _report_preview
 from ai_jarvis.skills.system import SystemSkill
 from ai_jarvis.skills.web import WebSkill
 
@@ -52,6 +52,37 @@ def test_research_saves_sourced_report(monkeypatch, tmp_path):
     assert "## Sources" in content
     assert "https://en.wikipedia.org/wiki/ai_startups" in content
     assert "ai-startups.md" in result.response
+
+
+def test_report_preview_is_clean_capped_and_prefers_summary():
+    # Summary wins; newlines collapse.
+    assert _report_preview("Line one.\nLine two.", "quick", "live", "topic") == (
+        "Line one. Line two."
+    )
+    # Live fallback uses only the first result line, never the whole blob.
+    preview = _report_preview(
+        None, None, "Result One: snippet one.\nResult Two: snippet two.", "topic"
+    )
+    assert preview == "Result One: snippet one."
+    assert "Result Two" not in preview
+    # Long text is capped at a word boundary.
+    long_preview = _report_preview("word " * 100, None, None, "topic")
+    assert len(long_preview) <= 161
+    assert long_preview.endswith("…")
+
+
+def test_research_reply_preview_excludes_other_live_results(monkeypatch, tmp_path):
+    fake_sources(
+        monkeypatch,
+        wikipedia_summary=None, wikipedia_search=None, duckduckgo_answer=None,
+        web_results="First result snippet.\nSecond result snippet.",
+    )
+    skill = make_skill(tmp_path)
+
+    result = run_skill(skill, "research moon bases")
+
+    assert "First result snippet." in result.response
+    assert "Second result snippet" not in result.response
 
 
 def test_research_fails_cleanly_when_no_sources(monkeypatch, tmp_path):
