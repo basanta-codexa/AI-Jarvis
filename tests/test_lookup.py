@@ -175,6 +175,25 @@ def test_web_results_returns_none_for_empty_or_broken():
     assert web_results("x", opener=broken) is None
 
 
+def test_lookup_malformed_payloads_return_none():
+    assert wikipedia_summary("x", opener=fake_opener({})) is None
+    assert wikipedia_search("x", opener=fake_opener({"query": {}})) is None
+    empty_rss = fake_opener(b"<rss><channel></channel></rss>")
+    assert web_results("x", opener=empty_rss) is None
+
+
+def test_web_results_skips_blank_titles():
+    rss = b"""<?xml version="1.0" encoding="utf-8"?>
+    <rss version="2.0"><channel>
+    <item><title>   </title><description>junk</description></item>
+    <item><title>Real Result</title><description>kept</description></item>
+    </channel></rss>"""
+
+    result = web_results("x", opener=fake_opener(rss))
+
+    assert result == "Real Result: kept"
+
+
 def test_duckduckgo_answer_returns_none_for_empty_or_broken():
     assert duckduckgo_answer("nothing", opener=fake_opener({})) is None
     assert duckduckgo_answer("  ", opener=fake_opener({})) is None
