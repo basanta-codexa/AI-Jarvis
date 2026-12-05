@@ -49,6 +49,7 @@ class TTS:
         self._queue: "queue.Queue[str | None]" = queue.Queue()
         self._worker = threading.Thread(target=self._run, daemon=True)
         self.on_idle = None            # optional callable, fired when speech finishes
+        self._is_speaking = False
         self._worker.start()
         if self._use_powershell:
             print("[TTS] PowerShell System.Speech backend active")
@@ -72,6 +73,10 @@ class TTS:
     def is_available(self) -> bool:
         return self._use_powershell
 
+    @property
+    def is_speaking(self) -> bool:
+        return bool(getattr(self, "_is_speaking", False))
+
     def speak(self, text: str) -> None:
         """Queue text to be spoken. Non-blocking — returns immediately."""
         cleaned = _clean_for_speech(text)
@@ -94,7 +99,9 @@ class TTS:
             if item is None:  # shutdown signal
                 self._queue.task_done()
                 break
+            self._is_speaking = True
             self._speak_now(item)
+            self._is_speaking = False
             # Fired only when JARVIS has finished everything it had to say
             if self.on_idle and self._queue.empty():
                 try:

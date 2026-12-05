@@ -41,6 +41,24 @@ def test_speech_timeout_has_a_floor_for_short_text():
     assert _speech_timeout("hi") >= 30
 
 
+def test_is_speaking_tracks_worker_state(monkeypatch):
+    seen_during_speech = []
+    holder = {}
+
+    def fake_speak(self, text):
+        seen_during_speech.append(holder["tts"].is_speaking)
+
+    tts = make_tts(monkeypatch, fake_speak)
+    holder["tts"] = tts
+
+    assert tts.is_speaking is False
+    tts.speak("checking state")
+    tts.wait_idle()
+    assert seen_during_speech == [True]
+    assert tts.is_speaking is False
+    tts.shutdown()
+
+
 def test_wait_idle_blocks_until_speech_done(monkeypatch):
     spoken = []
     tts = make_tts(monkeypatch, lambda self, text: spoken.append(text))
