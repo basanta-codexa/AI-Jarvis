@@ -160,6 +160,37 @@ def _patch_async_client(monkeypatch, content="An answer."):
     return create
 
 
+def _tool_response(call_id, name, arguments, content=None):
+    return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+        content=content,
+        tool_calls=[SimpleNamespace(
+            id=call_id,
+            function=SimpleNamespace(name=name, arguments=arguments),
+        )],
+    ))])
+
+
+def _patch_sequential_client(monkeypatch, responses):
+    """Fake client returning *responses* in order; returns recorded calls."""
+    calls = []
+    queue = list(responses)
+
+    async def create_response(**kwargs):
+        calls.append(kwargs)
+        return queue.pop(0)
+
+    async def close_client():
+        pass
+
+    client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create_response)),
+        close=close_client,
+    )
+    monkeypatch.setattr(orchestrator_module, "AsyncOpenAI", Mock(return_value=client))
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", "test-key")
+    return calls
+
+
 def test_ai_fallback_grounds_answer_in_relevant_memories(monkeypatch):
     create = _patch_async_client(monkeypatch)
     orchestrator = make_orchestrator()
@@ -245,6 +276,60 @@ def test_ai_fallback_executes_tool_call_then_returns_final_answer(monkeypatch):
         for m in second_messages
     )
     assert any(m.get("role") == "assistant" and m.get("tool_calls") for m in second_messages)
+
+
+def test_ai_fallback_chains_two_tool_rounds(monkeypatch):
+    final = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+        content="Done: found Maheswar and sent good morning.", tool_calls=None,
+    ))])
+    calls = _patch_sequential_client(monkeypatch, [
+        _tool_response("c1", "whatsapp_find", '{"name": "maheswar"}'),
+        _tool_response("c2", "whatsapp_send", '{"message": "good morning"}'),
+        final,
+    ])
+    order = []
+    registry = ToolRegistry()
+    registry.register(ToolSpec("whatsapp_find", "Find chat.", {},
+        lambda name: order.append(("find", name)) or "chat open"))
+    registry.register(ToolSpec("whatsapp_send", "Send message.", {},
+        lambda message: order.append(("send", message)) or "sent"))
+    orchestrator = make_orchestrator()
+    orchestrator.tools = registry
+
+    answer = asyncio.run(
+        orchestrator._ai_fallback("send good morning to maheswar on whatsapp")
+    )
+
+    assert answer.startswith("Done:")
+    assert order == [("find", "maheswar"), ("send", "good morning")]
+    assert len(calls) == 3
+
+
+def test_ai_fallback_never_executes_identical_tool_call_twice(monkeypatch):
+    final = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+        content="Already saved.", tool_calls=None,
+    ))])
+    args = '{"fact": "I like tea"}'
+    calls = _patch_sequential_client(monkeypatch, [
+        _tool_response("c1", "remember_fact", args),
+        _tool_response("c2", "remember_fact", args),   # exact repeat
+        final,
+    ])
+    handler = Mock(return_value="Noted")
+    registry = ToolRegistry()
+    registry.register(ToolSpec("remember_fact", "Save fact.", {}, handler))
+    orchestrator = make_orchestrator()
+    orchestrator.tools = registry
+
+    answer = asyncio.run(orchestrator._ai_fallback("remember I like tea"))
+
+    assert answer == "Already saved."
+    handler.assert_called_once_with(fact="I like tea")
+    assert len(calls) == 3
+    tool_messages = [
+        m for m in calls[-1]["messages"] if m.get("role") == "tool"
+    ]
+    assert any("Skipped" in m["content"] for m in tool_messages)
 
 
 def test_ai_fallback_adds_wikipedia_reference_for_lookup_questions(monkeypatch):

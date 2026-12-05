@@ -243,13 +243,18 @@ class JarvisOrchestrator:
 
                 response = await client.chat.completions.create(**request_kwargs)
 
-                # One tool round trip: the model may ask to use a capability.
-                # Anything after that is ignored so a bad model cannot loop.
-                tool_calls = (
-                    getattr(response.choices[0].message, "tool_calls", None)
-                    if response.choices else None
-                )
-                if tool_calls and tools is not None:
+                # Bounded tool chaining: up to 2 execution rounds so the model
+                # can do "find chat" then "send message". An identical call
+                # (same tool + arguments) is never executed twice, and hard
+                # round caps stop a bad model from looping forever.
+                executed: set[tuple[str, str]] = set()
+                for _round in range(2):
+                    tool_calls = (
+                        getattr(response.choices[0].message, "tool_calls", None)
+                        if response.choices else None
+                    )
+                    if not tool_calls or tools is None:
+                        break
                     called = response.choices[0].message
                     messages.append({
                         "role": "assistant",
@@ -271,7 +276,18 @@ class JarvisOrchestrator:
                             arguments = json.loads(call.function.arguments or "{}")
                         except (TypeError, ValueError):
                             arguments = {}
-                        result = tools.dispatch(call.function.name, arguments)
+                        key = (
+                            call.function.name,
+                            json.dumps(arguments, sort_keys=True, default=str),
+                        )
+                        if key in executed:
+                            result = (
+                                "Skipped: identical tool call already "
+                                "executed in this request."
+                            )
+                        else:
+                            executed.add(key)
+                            result = tools.dispatch(call.function.name, arguments)
                         messages.append({
                             "role": "tool",
                             "tool_call_id": call.id,
