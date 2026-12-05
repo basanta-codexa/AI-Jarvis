@@ -222,6 +222,17 @@ def test_disable_wake_resets_flag_button_and_orchestrator():
     gui.caption_var.set.assert_called_with("Wake word off.")
 
 
+def test_maybe_auto_wake_skips_when_already_enabled(monkeypatch):
+    gui = _wake_gui()
+    gui._wake_enabled = True
+    gui._toggle_wake = Mock()
+    monkeypatch.setattr(gui_module, "WAKE_WORD_ENABLED", True)
+
+    gui._maybe_auto_wake()
+
+    gui._toggle_wake.assert_not_called()
+
+
 def test_status_line_notes_missing_mic_and_basic_memory():
     line = status_line(make_status("offline", "offline", "offline"))
     assert "no mic" in line
