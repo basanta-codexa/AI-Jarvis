@@ -1,4 +1,17 @@
-from ai_jarvis.voice.wake_word import WakeResult, parse_wake_command
+import numpy as np
+
+from ai_jarvis.voice.wake_word import (
+    OpenWakeWordDetector, WakeResult, parse_wake_command,
+)
+
+
+def test_openwakeword_detector_reports_availability_honestly():
+    detector = OpenWakeWordDetector()
+    assert detector.backend_name == "openwakeword"
+    assert isinstance(detector.is_available, bool)
+    if not detector.is_available:
+        assert "openWakeWord unavailable" in detector.unavailable_reason
+        assert detector.feed(np.zeros(1280, dtype=np.int16)) is False
 
 
 def test_wake_result_defaults():

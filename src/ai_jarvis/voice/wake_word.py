@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+import numpy as np
+
 
 @dataclass(frozen=True)
 class WakeResult:
@@ -21,6 +23,46 @@ class WakeResult:
     remainder: str = ""
     backend: str = "transcript"
     error: str | None = None
+
+
+class OpenWakeWordDetector:
+    """Frame-based keyword detector backed by optional openWakeWord.
+
+    Import and model construction are lazy/guarded: without the ``voice``
+    extra (or without its downloaded model) the detector simply reports
+    unavailable, and callers fall back to transcript matching.
+    """
+
+    backend_name = "openwakeword"
+    FRAME_SAMPLES = 1280  # 80 ms at 16 kHz, openWakeWord's expected chunk
+
+    def __init__(self, threshold: float = 0.5, model_name: str = "hey_jarvis"):
+        self.threshold = threshold
+        self.model_name = model_name
+        self._buffer = np.empty(0, dtype=np.int16)
+        self._model = None
+        self.is_available = False
+        self.unavailable_reason = ""
+        try:
+            from openwakeword.model import Model
+            self._model = Model(
+                wakeword_models=[model_name], inference_framework="onnx"
+            )
+            self.is_available = True
+        except Exception as exc:  # ImportError, missing model file, etc.
+            self.unavailable_reason = f"openWakeWord unavailable ({exc})"
+
+    def reset(self) -> None:
+        self._buffer = np.empty(0, dtype=np.int16)
+        reset = getattr(self._model, "reset", None)
+        if callable(reset):
+            try:
+                reset()
+            except Exception:
+                pass
+
+    def feed(self, frame) -> bool:
+        return False  # replaced by buffered prediction in the next commit
 
 
 def _normalize(text: str) -> str:
