@@ -150,6 +150,22 @@ def test_auto_listen_wake_mode_only_clears_busy():
     gui._start_listening.assert_called_once_with()
 
 
+def test_poll_busy_clears_when_not_speaking_and_reschedules_when_speaking():
+    from types import SimpleNamespace
+
+    gui = _wake_gui()
+    gui._busy = True
+    gui.root.after.reset_mock()
+    gui.orch.tts = SimpleNamespace(is_speaking=True)
+    gui._poll_busy()
+    assert gui._busy is True
+    assert gui.root.after.call_args.args[1] == gui._poll_busy
+
+    gui.orch.tts.is_speaking = False
+    gui._poll_busy()
+    assert gui._busy is False
+
+
 def test_status_line_notes_missing_mic_and_basic_memory():
     line = status_line(make_status("offline", "offline", "offline"))
     assert "no mic" in line

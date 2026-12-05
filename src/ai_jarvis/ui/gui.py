@@ -344,6 +344,18 @@ class JarvisGUI:
         self._busy = True
         self.caption_var.set("Thinking…")
         threading.Thread(target=self._process, args=(text,), daemon=True).start()
+        self.root.after(1200, self._poll_busy)
+
+    def _poll_busy(self):
+        """Clear _busy when no speech is pending (covers speak=False replies,
+        whose TTS-idle callback never fires). Reschedules while speaking."""
+        if not getattr(self, "_busy", False):
+            return
+        tts = getattr(getattr(self, "orch", None), "tts", None)
+        if not bool(getattr(tts, "is_speaking", False)):
+            self._busy = False
+            return
+        self.root.after(1200, self._poll_busy)
 
     def _process(self, text: str):
         try:
