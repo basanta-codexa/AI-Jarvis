@@ -1,5 +1,6 @@
 from unittest.mock import Mock
 
+from ai_jarvis.ui import gui as gui_module
 from ai_jarvis.ui.gui import JarvisGUI, status_line
 
 
@@ -164,6 +165,20 @@ def test_poll_busy_clears_when_not_speaking_and_reschedules_when_speaking():
     gui.orch.tts.is_speaking = False
     gui._poll_busy()
     assert gui._busy is False
+
+
+def test_maybe_auto_wake_respects_setting(monkeypatch):
+    gui = _wake_gui()
+    gui._toggle_wake = Mock()
+
+    monkeypatch.setattr(gui_module, "WAKE_WORD_ENABLED", True)
+    gui._maybe_auto_wake()
+    gui._toggle_wake.assert_called_once_with()
+
+    gui._toggle_wake.reset_mock()
+    monkeypatch.setattr(gui_module, "WAKE_WORD_ENABLED", False)
+    gui._maybe_auto_wake()
+    gui._toggle_wake.assert_not_called()
 
 
 def test_status_line_notes_missing_mic_and_basic_memory():

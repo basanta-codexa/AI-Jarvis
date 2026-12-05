@@ -23,7 +23,7 @@ from ai_jarvis.config.settings import (
     COLOR_BG_DEEP, COLOR_BG_SURFACE, COLOR_BG_GLASS, COLOR_ACCENT,
     COLOR_ACCENT_DIM, COLOR_ACCENT_RED, COLOR_TEXT_PRIMARY,
     COLOR_TEXT_SECONDARY, COLOR_TEXT_DIM, COLOR_SUCCESS, COLOR_WARNING,
-    WINDOW_TITLE, WINDOW_WIDTH, WINDOW_HEIGHT, THEME, WAKE_WORD_PHRASE,
+    WINDOW_TITLE, WINDOW_WIDTH, WINDOW_HEIGHT, THEME, WAKE_WORD_PHRASE, WAKE_WORD_ENABLED,
     FONT_UI, FONT_MONO_SMALL, USER_NAME, JARVIS_NAME,
 )
 
@@ -102,6 +102,7 @@ class JarvisGUI:
         self._refresh_status()
         self._animate()
         self.root.after(800, self._greet)
+        self.root.after(1500, self._maybe_auto_wake)
 
     # ─────────────────────────────────────────────────────────────
     #  Layout
@@ -390,6 +391,10 @@ class JarvisGUI:
 
     def _wake_display(self) -> str:
         return WAKE_WORD_PHRASE.title().replace("Jarvis", "JARVIS")
+
+    def _maybe_auto_wake(self):
+        if WAKE_WORD_ENABLED and not self._wake_enabled and not getattr(self, "_closing", False):
+            self._toggle_wake()
 
     def _toggle_wake(self):
         if self._wake_enabled:
