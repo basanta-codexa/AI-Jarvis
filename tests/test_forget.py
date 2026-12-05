@@ -59,6 +59,40 @@ def test_repeated_corruption_keeps_both_backups(monkeypatch, tmp_path):
     }
 
 
+def test_non_list_history_returns_empty_without_backup(monkeypatch, tmp_path):
+    history = tmp_path / "conversation.json"
+    history.write_text('{"not": "a list"}', encoding="utf-8")
+
+    memory = make_memory(monkeypatch, tmp_path)
+
+    assert memory.get_all_history() == []
+    assert history.read_text(encoding="utf-8") == '{"not": "a list"}'
+    assert list(tmp_path.glob("*.bak")) == []
+
+
+def test_empty_history_file_is_backed_up(monkeypatch, tmp_path):
+    history = tmp_path / "conversation.json"
+    history.write_text("", encoding="utf-8")
+
+    memory = make_memory(monkeypatch, tmp_path)
+
+    assert memory.get_all_history() == []
+    assert len(list(tmp_path.glob("conversation.corrupt.*.bak"))) == 1
+
+
+def test_corrupt_archive_is_backed_up_and_rewritten(monkeypatch, tmp_path):
+    memory = make_memory(monkeypatch, tmp_path)
+    memory.archive_file.write_text("{bad archive", encoding="utf-8")
+
+    memory._archive_history([{"role": "user", "content": "rotated"}])
+
+    archived = json.loads(memory.archive_file.read_text(encoding="utf-8"))
+    assert archived == [{"role": "user", "content": "rotated"}]
+    backups = list(tmp_path.glob("conversation.archive.corrupt.*.bak"))
+    assert len(backups) == 1
+    assert backups[0].read_text(encoding="utf-8") == "{bad archive"
+
+
 def test_save_history_leaves_no_tmp_file(monkeypatch, tmp_path):
     memory = make_memory(monkeypatch, tmp_path)
     memory.add_message("user", "hello")
