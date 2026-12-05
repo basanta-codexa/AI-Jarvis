@@ -292,13 +292,37 @@ class JarvisOrchestrator:
                             )
                         else:
                             executed.add(key)
-                            started = time.monotonic()
-                            result = tools.dispatch(call.function.name, arguments)
-                            elapsed = time.monotonic() - started
-                            self.on_message(
-                                "system",
-                                f"Tool executed: {call.function.name} ({elapsed:.2f}s)",
-                            )
+                            # Approval seam: hosts (GUI/CLI) may set
+                            # self.approval_callback(name, args) -> bool for
+                            # consequential tools. No callback = allowed
+                            # (backwards compatible); callback errors deny.
+                            approved = True
+                            if tools.approval_required(call.function.name):
+                                callback = getattr(self, "approval_callback", None)
+                                if callable(callback):
+                                    try:
+                                        approved = bool(
+                                            callback(call.function.name, arguments)
+                                        )
+                                    except Exception:
+                                        approved = False
+                            if approved:
+                                started = time.monotonic()
+                                result = tools.dispatch(call.function.name, arguments)
+                                elapsed = time.monotonic() - started
+                                self.on_message(
+                                    "system",
+                                    f"Tool executed: {call.function.name} ({elapsed:.2f}s)",
+                                )
+                            else:
+                                self.on_message(
+                                    "system",
+                                    f"Tool skipped (not approved): {call.function.name}",
+                                )
+                                result = (
+                                    "Skipped: approval was not granted for "
+                                    f"{call.function.name}. Do not retry it."
+                                )
                         messages.append({
                             "role": "tool",
                             "tool_call_id": call.id,

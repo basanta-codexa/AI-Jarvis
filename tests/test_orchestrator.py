@@ -344,6 +344,47 @@ def test_ai_fallback_never_executes_identical_tool_call_twice(monkeypatch):
     assert ("system", "Tool skipped (duplicate): remember_fact") in system_notes
 
 
+def _approval_scenario(monkeypatch, approved):
+    final = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+        content="Understood, I did not send it.", tool_calls=None,
+    ))])
+    calls = _patch_sequential_client(monkeypatch, [
+        _tool_response("c1", "whatsapp_send", '{"message": "hello"}'),
+        final,
+    ])
+    handler = Mock(return_value="sent")
+    registry = ToolRegistry()
+    registry.register(ToolSpec(
+        "whatsapp_send", "Send.", {}, handler, requires_approval=True,
+    ))
+    orchestrator = make_orchestrator()
+    orchestrator.tools = registry
+    orchestrator.approval_callback = Mock(return_value=approved)
+    return orchestrator, handler, calls
+
+
+def test_approval_callback_denial_skips_consequential_tool(monkeypatch):
+    orchestrator, handler, calls = _approval_scenario(monkeypatch, approved=False)
+
+    asyncio.run(orchestrator._ai_fallback("send hello on whatsapp"))
+
+    handler.assert_not_called()
+    orchestrator.approval_callback.assert_called_once_with(
+        "whatsapp_send", {"message": "hello"}
+    )
+    system_notes = [c.args for c in orchestrator.on_message.call_args_list]
+    assert ("system", "Tool skipped (not approved): whatsapp_send") in system_notes
+    assert len(calls) == 2
+
+
+def test_approval_callback_grant_allows_consequential_tool(monkeypatch):
+    orchestrator, handler, _calls = _approval_scenario(monkeypatch, approved=True)
+
+    asyncio.run(orchestrator._ai_fallback("send hello on whatsapp"))
+
+    handler.assert_called_once_with(message="hello")
+
+
 def test_ai_fallback_adds_wikipedia_reference_for_lookup_questions(monkeypatch):
     create = _patch_async_client(monkeypatch)
     looked_up = []
