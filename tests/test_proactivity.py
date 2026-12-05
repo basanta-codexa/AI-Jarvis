@@ -32,6 +32,20 @@ def test_future_completed_undated_and_invalid_are_ignored():
     assert reminders == []
 
 
+def test_exact_boundaries():
+    reminders = due_task_reminders([
+        task("Exactly now", "2026-12-05T12:00:00"),
+        task("Exactly 24h", "2026-12-06T12:00:00"),
+        task("24h and a second", "2026-12-06T12:00:01"),
+        task("Capital status", "2026-12-04", status="Pending"),
+    ], now=NOW)
+
+    assert reminders == [
+        "Due soon: Exactly now (due 2026-12-05T12:00:00)",
+        "Due soon: Exactly 24h (due 2026-12-06T12:00:00)",
+    ]
+
+
 def test_timezone_aware_due_dates_are_included():
     reminders = due_task_reminders([
         task("Watch launch", "2026-12-05T18:00:00Z"),
