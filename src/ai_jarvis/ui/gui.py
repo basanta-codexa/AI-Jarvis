@@ -341,6 +341,7 @@ class JarvisGUI:
         self._send(text)
 
     def _send(self, text: str):
+        self._busy = True
         self.caption_var.set("Thinking…")
         threading.Thread(target=self._process, args=(text,), daemon=True).start()
 
@@ -462,9 +463,16 @@ class JarvisGUI:
                 self._safe_after(0, self._send, text)
 
     def _auto_listen(self):
-        """Hands-free: after JARVIS finishes speaking, listen for a follow-up."""
-        if not self._listening:
-            self._start_listening()
+        """Hands-free: after JARVIS finishes speaking, listen for a follow-up.
+
+        In wake-word mode this only marks the assistant idle again — the
+        wake loop resumes passive waiting instead of opening the mic for a
+        follow-up command the user never asked for.
+        """
+        self._busy = False
+        if self._listening or self._wake_enabled:
+            return
+        self._start_listening()
 
     def _stop_listening(self, caption: str):
         self._listening = False

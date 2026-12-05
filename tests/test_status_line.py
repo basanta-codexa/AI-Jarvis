@@ -134,6 +134,22 @@ def test_toggle_wake_enables_and_disables():
     gui.orch.set_wake_word_enabled.assert_called_with(False)
 
 
+def test_auto_listen_wake_mode_only_clears_busy():
+    gui = _wake_gui()
+    gui._wake_enabled = True
+    gui._busy = True
+    gui._start_listening = Mock()
+
+    gui._auto_listen()
+
+    assert gui._busy is False
+    gui._start_listening.assert_not_called()
+
+    gui._wake_enabled = False
+    gui._auto_listen()
+    gui._start_listening.assert_called_once_with()
+
+
 def test_status_line_notes_missing_mic_and_basic_memory():
     line = status_line(make_status("offline", "offline", "offline"))
     assert "no mic" in line
