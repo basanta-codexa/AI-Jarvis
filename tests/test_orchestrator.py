@@ -386,6 +386,47 @@ def test_approval_callback_grant_allows_consequential_tool(monkeypatch):
     handler.assert_called_once_with(message="hello")
 
 
+def test_ai_fallback_tolerates_malformed_tool_arguments(monkeypatch):
+    final = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+        content="Handled.", tool_calls=None,
+    ))])
+    calls = _patch_sequential_client(monkeypatch, [
+        _tool_response("c1", "remember_fact", "not-json{{"),
+        final,
+    ])
+    handler = Mock(return_value="ok")
+    registry = ToolRegistry()
+    registry.register(ToolSpec("remember_fact", "Save fact.", {}, handler))
+    orchestrator = make_orchestrator()
+    orchestrator.tools = registry
+
+    answer = asyncio.run(orchestrator._ai_fallback("remember something"))
+
+    assert answer == "Handled."
+    handler.assert_called_once_with()  # malformed JSON degraded to {}
+    assert len(calls) == 2
+
+
+def test_ai_fallback_tolerates_unknown_tool_name(monkeypatch):
+    final = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+        content="I cannot fly.", tool_calls=None,
+    ))])
+    calls = _patch_sequential_client(monkeypatch, [
+        _tool_response("c1", "fly_to_moon", "{}"),
+        final,
+    ])
+    registry = ToolRegistry()
+    registry.register(ToolSpec("ping", "Ping.", {}, lambda: "pong"))
+    orchestrator = make_orchestrator()
+    orchestrator.tools = registry
+
+    answer = asyncio.run(orchestrator._ai_fallback("fly to the moon"))
+
+    assert answer == "I cannot fly."
+    tool_messages = [m for m in calls[-1]["messages"] if m.get("role") == "tool"]
+    assert "Unknown tool: fly_to_moon" in tool_messages[0]["content"]
+
+
 def test_ai_fallback_adds_wikipedia_reference_for_lookup_questions(monkeypatch):
     create = _patch_async_client(monkeypatch)
     looked_up = []
