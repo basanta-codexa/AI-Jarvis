@@ -5,6 +5,7 @@
 Usage:
     python main.py          → Launch the cinematic GUI  (default)
     python main.py --cli    → Run in terminal (no GUI)
+    python main.py --wake   → Terminal wake-word mode ("Hey JARVIS"…)
     python main.py --help   → Show this help
 """
 import sys
@@ -122,13 +123,25 @@ def launch_wake_cli():
     orch.shutdown()
 
 
-if __name__ == "__main__":
-    args = sys.argv[1:]
-
+def launch_mode(args) -> str:
+    """Map CLI flags to a mode: help | wake | cli | gui (default)."""
     if "--help" in args or "-h" in args:
+        return "help"
+    if "--wake" in args:
+        return "wake"
+    if "--cli" in args:
+        return "cli"
+    return "gui"
+
+
+if __name__ == "__main__":
+    mode = launch_mode(sys.argv[1:])
+    if mode == "help":
         print(__doc__)
         sys.exit(0)
-    elif "--cli" in args:
+    elif mode == "wake":
+        launch_wake_cli()
+    elif mode == "cli":
         launch_cli()
     else:
         launch_gui()
