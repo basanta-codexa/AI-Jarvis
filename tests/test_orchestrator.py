@@ -765,6 +765,35 @@ def test_wait_for_wake_word_without_service_reports_unavailable():
     assert orchestrator.wake_word_available is False
 
 
+def _orchestrator_with_wake(available):
+    orchestrator = make_orchestrator()
+    orchestrator._wake_word_enabled = False
+    orchestrator.wake_word_service = SimpleNamespace(
+        is_available=available,
+        backend_name="transcript",
+        unavailable_reason="no microphone" if not available else "",
+    )
+    return orchestrator
+
+
+def test_set_wake_word_enabled_honest_on_and_off():
+    orchestrator = _orchestrator_with_wake(True)
+
+    assert orchestrator.set_wake_word_enabled(True) is True
+    assert orchestrator._wake_word_enabled is True
+    assert orchestrator.set_wake_word_enabled(False) is False
+    assert orchestrator._wake_word_enabled is False
+
+
+def test_set_wake_word_enabled_refuses_when_unavailable():
+    orchestrator = _orchestrator_with_wake(False)
+
+    assert orchestrator.set_wake_word_enabled(True) is False
+    assert orchestrator._wake_word_enabled is False
+    notes = [c.args for c in orchestrator.on_message.call_args_list]
+    assert any("Wake word unavailable" in str(n) for n in notes)
+
+
 def test_get_status_reports_actual_subsystem_availability():
     orchestrator = make_orchestrator()
     orchestrator._ai_provider_status = "fallback"

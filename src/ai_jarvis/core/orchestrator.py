@@ -445,6 +445,25 @@ class JarvisOrchestrator:
             return WakeResult(False, "", "unavailable", "wake word service unavailable")
         return service.wait(should_continue=should_continue, timeout_s=timeout_s)
 
+    def set_wake_word_enabled(self, enabled: bool) -> bool:
+        """Enable wake listening only when a backend is actually available."""
+        if enabled and not self.wake_word_available:
+            self._wake_word_enabled = False
+            self.on_message(
+                "system",
+                f"Wake word unavailable — {self.wake_word_unavailable_reason}",
+            )
+            return False
+        self._wake_word_enabled = bool(enabled)
+        if enabled:
+            self.on_message(
+                "system",
+                f"Wake word enabled. Say '{settings.WAKE_WORD_PHRASE}' to activate.",
+            )
+        else:
+            self.on_message("system", "Wake word disabled.")
+        return self._wake_word_enabled
+
     def get_status(self) -> dict:
         """Get system status for UI display."""
         return {
