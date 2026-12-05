@@ -199,8 +199,9 @@ def parse_wake_command(text: str, phrase: str = "hey jarvis") -> tuple[bool, str
     wake = _normalize(phrase) or "hey jarvis"
     variants = [wake]
     if wake == "hey jarvis":
-        # Frequent speech-recognition mishearings of the name.
-        variants += ["hey jar was", "hey jarvish", "hay jarvis"]
+        # Frequent speech-recognition mishearings of the name (Google
+        # commonly hears British "hey" as "hi" — observed in live tests).
+        variants += ["hey jar was", "hey jarvish", "hay jarvis", "hi jarvis"]
     for variant in variants:
         if utterance == variant:
             return True, ""

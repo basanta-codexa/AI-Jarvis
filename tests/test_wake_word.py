@@ -285,6 +285,9 @@ def test_parse_accepts_common_mishearings():
         True, "what time is it",
     )
     assert parse_wake_command("hay jarvis") == (True, "")
+    assert parse_wake_command("hi Jarvis what time is it") == (
+        True, "what time is it",
+    )
 
 
 def test_parse_supports_custom_phrase():
