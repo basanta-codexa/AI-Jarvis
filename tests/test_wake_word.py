@@ -64,6 +64,17 @@ def test_detector_tolerates_empty_or_missing_scores():
         assert detector.feed(frame) is False
 
 
+def test_detector_ignores_empty_frames():
+    detector = make_frame_detector([0.9])
+
+    assert detector.feed(np.empty(0, dtype=np.int16)) is False
+    assert detector.feed(np.zeros(480, dtype=np.int16)) is False
+    assert detector.feed(np.empty(0, dtype=np.int16)) is False
+
+    assert detector._chunks == []
+    assert detector._buffer.size == 480
+
+
 def test_detector_reset_clears_partial_buffer_and_model_state():
     detector = make_frame_detector([0.9])
     detector.feed(np.zeros(480, dtype=np.int16))
