@@ -778,6 +778,8 @@ def test_wait_for_wake_word_without_service_reports_unavailable():
     assert result.detected is False
     assert result.backend == "unavailable"
     assert orchestrator.wake_word_available is False
+    assert orchestrator.wake_word_backend == "unavailable"
+    assert "unavailable" in orchestrator.wake_word_unavailable_reason
 
 
 def _orchestrator_with_wake(available):
