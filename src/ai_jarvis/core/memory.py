@@ -1,18 +1,21 @@
 """
 Hybrid memory system:
 - Conversation history (JSON, atomic writes, corrupt file backed up)
-- Semantic vector memory (ChromaDB + embeddings) when installed:
-  pip install -e ".[vector]"  — otherwise basic in-memory notes are used
+- Semantic vector memory (ChromaDB) when installed:
+  pip install -e ".[vector]"  — otherwise SQLite-backed notes are used
 """
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shutil
 import uuid
 from datetime import datetime
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 try:
     import chromadb
@@ -143,11 +146,11 @@ class MemorySystem:
             self._sqlite = SQLiteMemoryStore(self.data_dir / "memory.db")
             removed = self._sqlite.deduplicate()
             if removed:
-                print(f"[Memory] Removed {removed} duplicate stored fact(s)")
+                logger.info("Removed %d duplicate stored fact(s)", removed)
             stored = self._sqlite.list_recent(limit=1000)
             self._fallback_notes = [row["content"] for row in reversed(stored)]
         except Exception as e:
-            print(f"[Memory] SQLite store unavailable: {e}")
+            logger.warning("SQLite store unavailable: %s", e)
             self._sqlite = None
         # Dedupe guard: the same fact can arrive via explicit "remember",
         # auto-extraction, and the AI's remember_fact tool in one turn.
@@ -163,9 +166,9 @@ class MemorySystem:
             self._collection = self._client.get_or_create_collection(COLLECTION_NAME)
             # ChromaDB supplies its own default embeddings; no extra model
             # download or embedding library is needed.
-            print("[Memory] Vector store initialized (ChromaDB)")
+            logger.info("Vector store initialized (ChromaDB)")
         except Exception as e:
-            print(f"[Memory] Vector init failed: {e}")
+            logger.warning("Vector init failed: %s", e)
             self._collection = None
             self._client = None
 
@@ -189,9 +192,9 @@ class MemorySystem:
             )
             try:
                 os.replace(self.history_file, backup)
-                print(f"[Memory] History file was corrupt; saved as {backup.name}")
+                logger.warning("History file was corrupt; saved as %s", backup.name)
             except OSError:
-                print("[Memory] History file was corrupt and could not be backed up")
+                logger.error("History file was corrupt and could not be backed up")
             return []
 
     @staticmethod
@@ -257,7 +260,7 @@ class MemorySystem:
             try:
                 self._sqlite.add(text, source="remember")
             except Exception as e:
-                print(f"[Memory] SQLite save failed: {e}")
+                logger.warning("SQLite save failed: %s", e)
         if self._collection:
             mem_id = str(uuid.uuid4())
             self._collection.add(

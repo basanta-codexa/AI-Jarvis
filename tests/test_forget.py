@@ -1,6 +1,7 @@
 """Tests for conversation durability and honest 'forget everything' behaviour."""
 import asyncio
 import json
+import logging
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -31,6 +32,16 @@ def test_corrupt_history_is_backed_up_not_erased(monkeypatch, tmp_path):
     backups = list(tmp_path.glob("conversation.corrupt.*.bak"))
     assert len(backups) == 1
     assert backups[0].read_text(encoding="utf-8") == "{ not valid json"
+
+
+def test_corrupt_history_is_logged_not_printed(monkeypatch, tmp_path, caplog):
+    history = tmp_path / "conversation.json"
+    history.write_text("{ not valid json", encoding="utf-8")
+
+    with caplog.at_level(logging.INFO, logger="ai_jarvis.core.memory"):
+        make_memory(monkeypatch, tmp_path)
+
+    assert "corrupt" in caplog.text.lower()
 
 
 def test_repeated_corruption_keeps_both_backups(monkeypatch, tmp_path):
