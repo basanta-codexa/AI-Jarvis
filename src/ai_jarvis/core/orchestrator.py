@@ -477,6 +477,11 @@ class JarvisOrchestrator:
             ),
             "tts": "online" if self.tts.is_available else "offline",
             "stt": "online" if self.stt.is_available else "offline",
+            "wake_word": {
+                "enabled": bool(getattr(self, "_wake_word_enabled", False)),
+                "available": self.wake_word_available,
+                "backend": self.wake_word_backend,
+            },
         }
 
     def shutdown(self):

@@ -812,4 +812,9 @@ def test_get_status_reports_actual_subsystem_availability():
         "ai": "fallback",
         "tts": "offline",
         "stt": "online",
+        "wake_word": {
+            "enabled": False,
+            "available": False,
+            "backend": "unavailable",
+        },
     }
