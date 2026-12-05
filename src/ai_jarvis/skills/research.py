@@ -13,7 +13,7 @@ from ai_jarvis.skills.base import BaseSkill, SkillResult
 
 
 def _slug(topic: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", topic.lower()).strip("-")[:60]
+    slug = re.sub(r"[^a-z0-9]+", "-", topic.lower()).strip("-")[:60].rstrip("-")
     return slug or "report"
 
 

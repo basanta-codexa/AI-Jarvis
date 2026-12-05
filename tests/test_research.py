@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 from ai_jarvis.core.plugin_manager import PluginManager
 from ai_jarvis.skills import research as research_module
-from ai_jarvis.skills.research import ResearchSkill, _report_preview
+from ai_jarvis.skills.research import ResearchSkill, _report_preview, _slug
 from ai_jarvis.skills.system import SystemSkill
 from ai_jarvis.skills.web import WebSkill
 
@@ -83,6 +83,28 @@ def test_research_reply_preview_excludes_other_live_results(monkeypatch, tmp_pat
 
     assert "First result snippet." in result.response
     assert "Second result snippet" not in result.response
+
+
+def test_slug_edges():
+    assert _slug("!!!") == "report"
+    assert _slug("  AI   Startups!! ") == "ai-startups"
+    long_slug = _slug("word " * 40)
+    assert len(long_slug) <= 60
+    assert not long_slug.endswith("-")
+
+
+def test_research_punctuation_only_topic_fails_without_file(monkeypatch, tmp_path):
+    fake_sources(
+        monkeypatch,
+        wikipedia_summary=None, wikipedia_search=None,
+        duckduckgo_answer=None, web_results=None,
+    )
+    skill = make_skill(tmp_path)
+
+    result = run_skill(skill, "research !!!")
+
+    assert result.success is False
+    assert list(tmp_path.rglob("*.md")) == []
 
 
 def test_research_fails_cleanly_when_no_sources(monkeypatch, tmp_path):
