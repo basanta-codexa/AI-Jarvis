@@ -22,11 +22,10 @@ from ai_jarvis.config.settings import (
     COLOR_BG_DEEP, COLOR_BG_SURFACE, COLOR_BG_GLASS, COLOR_ACCENT,
     COLOR_ACCENT_DIM, COLOR_ACCENT_RED, COLOR_TEXT_PRIMARY,
     COLOR_TEXT_SECONDARY, COLOR_TEXT_DIM, COLOR_SUCCESS, COLOR_WARNING,
-    WINDOW_TITLE, FONT_UI, FONT_MONO_SMALL, USER_NAME, JARVIS_NAME,
+    WINDOW_TITLE, WINDOW_WIDTH, WINDOW_HEIGHT, THEME,
+    FONT_UI, FONT_MONO_SMALL, USER_NAME, JARVIS_NAME,
 )
 
-# Window geometry (kept local on purpose — this is a personal app, not a theme)
-WINDOW_W, WINDOW_H = 1000, 720
 ORB_SIZE = 240          # reactor canvas edge, px
 PULSE_MS = 50           # ~20 fps — calmer, smoother motion
 
@@ -56,13 +55,13 @@ class JarvisGUI:
         self.orch = orchestrator
         self.orch.on_message = self._on_message
 
-        ctk.set_appearance_mode("dark")
+        ctk.set_appearance_mode(THEME)
         ctk.set_default_color_theme("blue")
 
         self.root = ctk.CTk()
         self.root.title(WINDOW_TITLE)
         self.root.configure(fg_color=COLOR_BG_DEEP)
-        self._center(WINDOW_W, WINDOW_H)
+        self._center(WINDOW_WIDTH, WINDOW_HEIGHT)
         self.root.minsize(760, 560)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 

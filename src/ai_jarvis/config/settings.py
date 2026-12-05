@@ -129,16 +129,11 @@ VECTOR_MEMORY_ENABLED = True
 #  GUI
 # ═════════════════════════════════════════════════════════════════════
 WINDOW_TITLE = "J.A.R.V.I.S. — Neural Interface"
-WINDOW_WIDTH = 1200
-WINDOW_HEIGHT = 800
+WINDOW_WIDTH = 1000
+WINDOW_HEIGHT = 720
 THEME = "dark"
-FPS = 60
-ANIMATION_SPEED = 1.0
 
 # Typography
-FONT_HEADER = ("Segoe UI", 24, "bold")
-FONT_SUBHEADER = ("Segoe UI", 14, "bold")
-FONT_MONO = ("Consolas", 12)
 FONT_MONO_SMALL = ("Consolas", 10)
 FONT_UI = ("Segoe UI", 11)
 
@@ -169,9 +164,5 @@ APPROVED_WEBSITES = {
     "linkedin": "https://www.linkedin.com",
 }
 
-# ═════════════════════════════════════════════════════════════════════
-#  SYSTEM
-# ═════════════════════════════════════════════════════════════════════
-ENABLE_SYSTEM_INFO = True
-ENABLE_VECTOR_MEMORY = True
-LOG_LEVEL = "INFO"
+# (Vector memory is controlled by VECTOR_MEMORY_ENABLED above — the single
+# source of truth; duplicate ENABLE_* flags were removed in consolidation.)

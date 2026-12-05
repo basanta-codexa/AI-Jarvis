@@ -36,6 +36,19 @@ def test_default_request_timeout_is_longer_for_local_ollama():
     assert settings._default_request_timeout("openai") == 30.0
 
 
+def test_window_geometry_is_single_sourced_in_settings():
+    from ai_jarvis.ui import gui as gui_module
+
+    assert settings.WINDOW_WIDTH == 1000
+    assert settings.WINDOW_HEIGHT == 720
+    assert gui_module.WINDOW_WIDTH == settings.WINDOW_WIDTH
+    assert gui_module.WINDOW_HEIGHT == settings.WINDOW_HEIGHT
+    assert not hasattr(gui_module, "WINDOW_W")
+    # Dead duplicate flags removed during consolidation.
+    assert not hasattr(settings, "ENABLE_VECTOR_MEMORY")
+    assert not hasattr(settings, "LOG_LEVEL")
+
+
 def test_current_settings_are_sane_types():
     assert 0.0 <= settings.AI_TEMPERATURE <= 2.0
     assert settings.AI_MAX_TOKENS >= 1
