@@ -29,6 +29,13 @@ def test_ollama_is_a_valid_local_provider():
     assert settings.OPENAI_BASE_URL_OLLAMA == "http://127.0.0.1:11434/v1"
 
 
+def test_default_request_timeout_is_longer_for_local_ollama():
+    # Cold local model load + generation can exceed the 30s cloud default
+    # (observed APITimeoutError on the first clock/calendar question).
+    assert settings._default_request_timeout("ollama") == 120.0
+    assert settings._default_request_timeout("openai") == 30.0
+
+
 def test_current_settings_are_sane_types():
     assert 0.0 <= settings.AI_TEMPERATURE <= 2.0
     assert settings.AI_MAX_TOKENS >= 1

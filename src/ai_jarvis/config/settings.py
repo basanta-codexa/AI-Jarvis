@@ -30,6 +30,11 @@ def _env_number(name: str, default, cast, *, minimum=None, maximum=None):
         return default
     return value
 
+
+def _default_request_timeout(provider: str) -> float:
+    """Local models need longer than cloud APIs for cold loads + generation."""
+    return 120.0 if provider == "ollama" else 30.0
+
 # ═════════════════════════════════════════════════════════════════════
 #  IDENTITY
 # ═════════════════════════════════════════════════════════════════════
@@ -72,7 +77,9 @@ else:
 AI_MODEL = os.getenv("AI_MODEL", "gpt-3.5-turbo")
 AI_TEMPERATURE = _env_number("AI_TEMPERATURE", 0.7, float, minimum=0.0, maximum=2.0)
 AI_MAX_TOKENS = _env_number("AI_MAX_TOKENS", 600, int, minimum=1)
-AI_REQUEST_TIMEOUT = _env_number("AI_REQUEST_TIMEOUT", 30.0, float, minimum=1.0)
+AI_REQUEST_TIMEOUT = _env_number(
+    "AI_REQUEST_TIMEOUT", _default_request_timeout(AI_PROVIDER), float, minimum=1.0
+)
 AI_MAX_RETRIES = _env_number("AI_MAX_RETRIES", 1, int, minimum=0)
 
 # ═════════════════════════════════════════════════════════════════════
