@@ -198,6 +198,18 @@ def test_wait_for_wake_word_reports_stream_errors(monkeypatch):
     assert instance.unavailable_reason == instance.last_error
 
 
+def test_wait_for_wake_word_skips_stream_when_detector_unavailable(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    opener = Mock()
+    monkeypatch.setattr(stt, "sd", NS(InputStream=opener))
+    instance = make_stt_instance()
+    detector = NS(is_available=False, FRAME_SAMPLES=1280)
+
+    assert instance.wait_for_wake_word(detector) is False
+    opener.assert_not_called()
+
+
 def test_capture_waits_for_speech_and_gives_up_quietly(monkeypatch):
     monkeypatch.setattr(stt, "STT_TIMEOUT", 0.15)   # shrink the wait — no real-time delay
     instance = make_stt_instance()
