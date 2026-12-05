@@ -43,25 +43,23 @@ def launch_gui():
     gui.run()
 
 
+def _cli_on_message(role, text):
+    prefix = {
+        "user": "\n  You",
+        "jarvis": "\n  JARVIS",
+        "system": "  [System]",
+        "error": "  [Error]",
+    }.get(role, f"  [{role}]")
+    print(f"{prefix}: {text}")
+
+
 def launch_cli():
     print(BANNER)
     from ai_jarvis.core.orchestrator import JarvisOrchestrator
 
     orch = JarvisOrchestrator()
-
-    def on_message(role, text):
-        prefix = {
-            "user": f"\n  {USER_NAME if False else 'You'}",
-            "jarvis": f"\n  JARVIS",
-            "system": "  [System]",
-            "error": "  [Error]",
-        }.get(role, f"  [{role}]")
-        print(f"{prefix}: {text}")
-
-    orch.on_message = on_message
+    orch.on_message = _cli_on_message
     print("  Type a command (or 'exit' to quit)\n")
-
-    from ai_jarvis.config.settings import USER_NAME
 
     while True:
         try:
@@ -77,6 +75,50 @@ def launch_cli():
             orch.tts.speak("Goodbye!")
             break
 
+    orch.shutdown()
+
+
+def launch_wake_cli():
+    """Terminal wake-word mode: say the wake phrase, then the command."""
+    print(BANNER)
+    from ai_jarvis.core.orchestrator import JarvisOrchestrator
+    from ai_jarvis.config.settings import USER_NAME, WAKE_WORD_PHRASE
+
+    orch = JarvisOrchestrator()
+    orch.on_message = _cli_on_message
+
+    if not orch.wake_word_available:
+        print(f"  Wake word unavailable — {orch.wake_word_unavailable_reason}")
+        orch.shutdown()
+        return
+
+    orch.set_wake_word_enabled(True)
+    display = WAKE_WORD_PHRASE.title().replace("Jarvis", "JARVIS")
+    print(f"  Say '{display}'… (Ctrl+C to exit)\n")
+    try:
+        while True:
+            result = orch.wait_for_wake_word()
+            if not result.detected:
+                if result.error:
+                    print(f"  Wake word stopped — {result.error}")
+                    break
+                continue
+            cmd = result.remainder
+            if not cmd:
+                print("\n  JARVIS: Yes?")
+                orch.tts.speak(f"Yes, {USER_NAME}?")
+                orch.tts.wait_idle()
+                print("  Listening…")
+                cmd = orch.stt.listen() or ""
+                if not cmd:
+                    continue
+            orch.process_sync(cmd)
+            if getattr(orch, "request_shutdown", False) or cmd.lower() in (
+                "exit", "quit", "shutdown", "bye", "goodbye",
+            ):
+                break
+    except (KeyboardInterrupt, EOFError):
+        orch.tts.speak("Goodbye!")
     orch.shutdown()
 
 
