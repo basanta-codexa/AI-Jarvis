@@ -132,6 +132,8 @@ python -m pytest
 - Wake word is opt-in and shares the microphone with push-to-talk: while JARVIS is speaking or processing, passive wake detection pauses; click the reactor or the mic button to override at any time. The openWakeWord model download happens on first use of the `.[voice]` extra.
 - Commands are limited to a whitelist of apps/websites (by design; no arbitrary shell access).
 - Semantic memory needs the optional `.[vector]` extra (ChromaDB); embeddings are computed locally by ChromaDB's default model, with no separate download.
+- Wake word not triggering? Check the status line says `wake on (...)` (or click `WAKE`), confirm the microphone shows `mic ready`, and note the transcript backend needs internet — install `.[voice]` for offline detection. If it triggers too easily, raise `WAKE_WORD_THRESHOLD`; if it misses, lower it toward `0.3`.
+- Wake word and push-to-talk share one microphone: detection pauses while JARVIS is speaking or processing your previous command.
 
 ## Author
 
