@@ -21,6 +21,7 @@ except ImportError:
     _VECTOR_AVAILABLE = False
 
 from ai_jarvis.config.settings import VECTOR_MEMORY_ENABLED
+from ai_jarvis.core.sqlite_memory import SQLiteMemoryStore
 
 COLLECTION_NAME = "jarvis_memory"
 MAX_HISTORY = 500
@@ -56,6 +57,19 @@ class MemorySystem:
         self._client = None
         self._collection = None
         self._fallback_notes: list[str] = []
+
+        # Durable structured facts (SQLite). Basic-mode notes used to live
+        # only in RAM and vanish on restart; SQLite fixes that. A failure
+        # here must never break conversation memory.
+        self._sqlite: SQLiteMemoryStore | None = None
+        try:
+            self._sqlite = SQLiteMemoryStore(self.data_dir / "memory.db")
+            stored = self._sqlite.list_recent(limit=1000)
+            self._fallback_notes = [row["content"] for row in reversed(stored)]
+        except Exception as e:
+            print(f"[Memory] SQLite store unavailable: {e}")
+            self._sqlite = None
+
         if VECTOR_MEMORY_ENABLED and _VECTOR_AVAILABLE:
             self._init_vector()
 
@@ -149,6 +163,12 @@ class MemorySystem:
 
     def remember(self, text: str, metadata: dict | None = None) -> str:
         """Store a fact in vector memory (or fallback list)."""
+        # Always keep a durable structured copy in SQLite (best effort).
+        if self._sqlite is not None:
+            try:
+                self._sqlite.add(text, source="remember")
+            except Exception as e:
+                print(f"[Memory] SQLite save failed: {e}")
         if self._collection:
             mem_id = str(uuid.uuid4())
             self._collection.add(
@@ -193,6 +213,12 @@ class MemorySystem:
         could not be wiped. Conversation history is cleared either way.
         """
         self._fallback_notes = []
+        sqlite_error = None
+        if self._sqlite is not None:
+            try:
+                self._sqlite.forget_all()
+            except Exception as e:
+                sqlite_error = f"structured memory could not be erased ({e})"
         self._history = []
         self.save_history()
         if self.archive_file.exists():
@@ -215,10 +241,13 @@ class MemorySystem:
 
         if VECTOR_MEMORY_ENABLED and _VECTOR_AVAILABLE:
             self._init_vector()   # recreate an empty store for continued use
-        return vector_error
+        if vector_error and sqlite_error:
+            return f"{vector_error}; {sqlite_error}"
+        return vector_error or sqlite_error
 
     def get_stats(self) -> dict:
         return {
             "total_messages": len(self._history),
             "vector_memory": "online" if self._collection else "offline",
+            "structured_memories": self._sqlite.count() if self._sqlite else 0,
         }

@@ -78,6 +78,28 @@ def test_fallback_recall_ignores_stopword_only_query(monkeypatch, tmp_path):
     assert memory.recall("what is it?") == ["No relevant memories found."]
 
 
+def test_basic_facts_survive_restart_via_sqlite(monkeypatch, tmp_path):
+    memory = make_memory(monkeypatch, tmp_path)
+    memory.remember("My favourite tea is jasmine.")
+
+    # Simulate an app restart: a brand-new MemorySystem on the same data dir.
+    restarted = make_memory(monkeypatch, tmp_path)
+
+    assert restarted.recall("what tea do I like?") == ["My favourite tea is jasmine."]
+    assert restarted.get_stats()["structured_memories"] == 1
+
+
+def test_forget_all_wipes_sqlite_facts(monkeypatch, tmp_path):
+    memory = make_memory(monkeypatch, tmp_path)
+    memory.remember("A secret worth forgetting.")
+
+    memory.forget_all()
+    restarted = make_memory(monkeypatch, tmp_path)
+
+    assert restarted._sqlite.count() == 0
+    assert restarted.recall("secret") == ["No relevant memories found."]
+
+
 def test_fallback_recall_respects_result_limit(monkeypatch, tmp_path):
     memory = make_memory(monkeypatch, tmp_path)
     for note in ("tea one", "tea two", "tea three"):
