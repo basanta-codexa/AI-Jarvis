@@ -78,9 +78,9 @@ class JarvisGUI:
 
         # Wire voice feedback: level meter + re-listen when JARVIS finishes speaking
         if hasattr(self.orch.stt, "on_volume"):
-            self.orch.stt.on_volume = lambda v: self.root.after(0, self._set_level, v)
+            self.orch.stt.on_volume = lambda v: self._safe_after(0, self._set_level, v)
         if hasattr(self.orch.tts, "on_idle"):
-            self.orch.tts.on_idle = lambda: self.root.after(0, self._auto_listen)
+            self.orch.tts.on_idle = lambda: self._safe_after(0, self._auto_listen)
 
         self._refresh_status()
         self._animate()
@@ -261,11 +261,26 @@ class JarvisGUI:
     #  Conversation
     # ─────────────────────────────────────────────────────────────
 
+    def _safe_after(self, delay, callback, *args):
+        """Schedule on the Tk thread only while the window is alive.
+
+        Worker threads (STT/TTS/processing) must never touch a destroyed
+        window — that raises RuntimeError off the main thread during shutdown.
+        (Note: _closing alone must not block scheduling — the graceful-close
+        path itself schedules _on_close while _closing is set.)
+        """
+        try:
+            if not self.root.winfo_exists():
+                return
+        except Exception:
+            return
+        self.root.after(delay, callback, *args)
+
     def _on_message(self, role: str, text: str):
         """Orchestrator callback (called from a worker thread)."""
         if getattr(self, "_closing", False):
             return
-        self.root.after(0, self._add_bubble, role, text)
+        self._safe_after(0, self._add_bubble, role, text)
 
     def _add_bubble(self, role: str, text: str):
         if self._placeholder is not None:
@@ -308,8 +323,8 @@ class JarvisGUI:
         try:
             self.orch.process_sync(text)
         except Exception as exc:
-            self.root.after(0, self._add_bubble, "error", f"Something went wrong: {exc}")
-            self.root.after(0, self.caption_var.set, "Ready. How can I help?")
+            self._safe_after(0, self._add_bubble, "error", f"Something went wrong: {exc}")
+            self._safe_after(0, self.caption_var.set, "Ready. How can I help?")
 
     # ─────────────────────────────────────────────────────────────
     #  Voice
@@ -328,7 +343,7 @@ class JarvisGUI:
             return
         self._listening = True
         if hasattr(self.orch.stt, "on_speech_start"):
-            self.orch.stt.on_speech_start = lambda: self.root.after(
+            self.orch.stt.on_speech_start = lambda: self._safe_after(
                 0, self.caption_var.set, "Hearing you — keep talking…"
             )
         self.mic_btn.configure(text="STOP", fg_color=COLOR_ACCENT_RED)
@@ -359,9 +374,9 @@ class JarvisGUI:
                 self._listening = False
                 if hasattr(self.orch.stt, "on_speech_start"):
                     self.orch.stt.on_speech_start = None
-                self.root.after(0, lambda: self.mic_btn.configure(text="MIC", fg_color=COLOR_ACCENT_DIM))
-                self.root.after(0, self.caption_var.set, "Thinking…")
-                self.root.after(0, self._send, text)
+                self._safe_after(0, lambda: self.mic_btn.configure(text="MIC", fg_color=COLOR_ACCENT_DIM))
+                self._safe_after(0, self.caption_var.set, "Thinking…")
+                self._safe_after(0, self._send, text)
                 return
             error = getattr(self.orch.stt, "last_error", None)
             if error:
@@ -369,21 +384,21 @@ class JarvisGUI:
                 self._listening = False
                 if hasattr(self.orch.stt, "on_speech_start"):
                     self.orch.stt.on_speech_start = None
-                self.root.after(
+                self._safe_after(
                     0, lambda: self.mic_btn.configure(text="MIC", fg_color=COLOR_ACCENT_DIM)
                 )
-                self.root.after(0, self.caption_var.set, error)
-                self.root.after(0, self._set_level, 0.0)
+                self._safe_after(0, self.caption_var.set, error)
+                self._safe_after(0, self._set_level, 0.0)
                 return
             # No speech within STT_TIMEOUT and no error — quietly go back to Ready
             self._listening = False
             if hasattr(self.orch.stt, "on_speech_start"):
                 self.orch.stt.on_speech_start = None
-            self.root.after(
+            self._safe_after(
                 0, lambda: self.mic_btn.configure(text="MIC", fg_color=COLOR_ACCENT_DIM)
             )
-            self.root.after(0, self.caption_var.set, "Ready. How can I help?")
-            self.root.after(0, self._set_level, 0.0)
+            self._safe_after(0, self.caption_var.set, "Ready. How can I help?")
+            self._safe_after(0, self._set_level, 0.0)
             return
 
     # ─────────────────────────────────────────────────────────────
@@ -402,7 +417,7 @@ class JarvisGUI:
             pass
         if getattr(self.orch.tts, "is_available", False) and hasattr(self.orch.tts, "on_idle"):
             # on_idle fires when the speech queue drains — perfect "goodbye done" signal
-            self.orch.tts.on_idle = lambda: self.root.after(0, self._on_close)
+            self.orch.tts.on_idle = lambda: self._safe_after(0, self._on_close)
             self.root.after(15_000, self._close_if_closing)   # safety net
         else:
             self._on_close()

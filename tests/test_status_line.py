@@ -1,4 +1,6 @@
-from ai_jarvis.ui.gui import status_line
+from unittest.mock import Mock
+
+from ai_jarvis.ui.gui import JarvisGUI, status_line
 
 
 def make_status(ai="offline", stt="offline", vector="offline"):
@@ -26,6 +28,42 @@ def test_status_line_reports_verified_online_ai():
 def test_status_line_reports_offline_when_provider_unavailable():
     assert status_line(make_status("fallback")).startswith("Offline mode")
     assert status_line(make_status("offline")).startswith("Offline mode")
+
+
+def _gui_with_fake_root(exists=True, raises=False, closing=False):
+    gui = JarvisGUI.__new__(JarvisGUI)
+
+    def winfo_exists():
+        if raises:
+            raise RuntimeError("main thread is not in main loop")
+        return exists
+
+    gui.root = type("R", (), {
+        "after": Mock(),
+        "winfo_exists": staticmethod(winfo_exists),
+    })()
+    gui._closing = closing
+    return gui
+
+
+def test_safe_after_schedules_on_live_window():
+    gui = _gui_with_fake_root()
+    callback = Mock()
+    gui._safe_after(0, callback, "x")
+    gui.root.after.assert_called_once_with(0, callback, "x")
+
+
+def test_safe_after_refuses_destroyed_or_raising_root():
+    for gui in (_gui_with_fake_root(exists=False), _gui_with_fake_root(raises=True)):
+        gui._safe_after(0, Mock())   # must not raise
+        gui.root.after.assert_not_called()
+
+
+def test_safe_after_still_schedules_close_while_closing():
+    # Graceful close sets _closing, then schedules _on_close via on_idle.
+    gui = _gui_with_fake_root(closing=True)
+    gui._safe_after(0, Mock())
+    gui.root.after.assert_called_once()
 
 
 def test_status_line_notes_missing_mic_and_basic_memory():
