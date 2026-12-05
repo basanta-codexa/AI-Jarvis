@@ -335,6 +335,35 @@ class MemorySystem:
             return f"{vector_error}; {sqlite_error}"
         return vector_error or sqlite_error
 
+    # ── Tasks (Stage 10, backed by SQLite) ──────────────────────────
+
+    def add_task(self, title: str, due_at: str | None = None) -> str:
+        if self._sqlite is None:
+            raise RuntimeError("task storage unavailable")
+        return self._sqlite.add_task(title, due_at=due_at)
+
+    def list_tasks(self, status: str | None = "pending") -> list[dict]:
+        if self._sqlite is None:
+            return []
+        return self._sqlite.list_tasks(status=status)
+
+    def complete_task_by_title(self, fragment: str) -> str | None:
+        """Complete the first pending task matching *fragment*; return its title."""
+        if self._sqlite is None:
+            return None
+        needle = (fragment or "").strip().lower()
+        if not needle:
+            return None
+        pending = self._sqlite.list_tasks(status="pending", limit=100)
+        match = next(
+            (t for t in pending if t["title"].lower() == needle),
+            next((t for t in pending if needle in t["title"].lower()), None),
+        )
+        if match is None:
+            return None
+        self._sqlite.complete_task(match["id"])
+        return match["title"]
+
     def get_stats(self) -> dict:
         return {
             "total_messages": len(self._history),
