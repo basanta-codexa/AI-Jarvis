@@ -28,6 +28,19 @@ def test_conversation_history_persists_and_is_capped(monkeypatch, tmp_path):
     assert archived[-1]["content"] == "message 4"
 
 
+def test_save_history_fsyncs_before_replace(monkeypatch, tmp_path):
+    from unittest.mock import Mock
+
+    memory = make_memory(monkeypatch, tmp_path)
+    fsync = Mock()
+    monkeypatch.setattr(memory_module.os, "fsync", fsync)
+
+    memory.add_message("user", "durable hello")
+
+    assert fsync.call_count >= 1
+    assert json.loads(memory.history_file.read_text(encoding="utf-8"))
+
+
 def test_fallback_memory_can_recall_and_forget(monkeypatch, tmp_path):
     memory = make_memory(monkeypatch, tmp_path)
     memory.remember("My favorite tea is jasmine.")

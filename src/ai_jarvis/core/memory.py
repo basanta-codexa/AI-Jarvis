@@ -194,13 +194,18 @@ class MemorySystem:
                 print("[Memory] History file was corrupt and could not be backed up")
             return []
 
+    @staticmethod
+    def _atomic_write_json(path: Path, data) -> None:
+        """Write JSON via temp file + fsync + atomic replace (crash-safe)."""
+        tmp = path.with_suffix(".tmp")
+        with tmp.open("w", encoding="utf-8") as handle:
+            handle.write(json.dumps(data, indent=2, ensure_ascii=False))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)     # atomic on same filesystem
+
     def save_history(self):
-        tmp = self.history_file.with_suffix(".tmp")
-        tmp.write_text(
-            json.dumps(self._history, indent=2, ensure_ascii=False),
-            encoding="utf-8",
-        )
-        os.replace(tmp, self.history_file)     # atomic on same filesystem
+        self._atomic_write_json(self.history_file, self._history)
 
     def add_message(self, role: str, content: str):
         entry = {
@@ -230,11 +235,7 @@ class MemorySystem:
                 )
                 os.replace(self.archive_file, corrupt)
         archived.extend(entries)
-        tmp = self.archive_file.with_suffix(".tmp")
-        tmp.write_text(
-            json.dumps(archived, indent=2, ensure_ascii=False), encoding="utf-8"
-        )
-        os.replace(tmp, self.archive_file)
+        self._atomic_write_json(self.archive_file, archived)
 
     def get_recent(self, n: int = 10) -> list[dict]:
         return self._history[-n:]
