@@ -181,6 +181,35 @@ def test_maybe_auto_wake_respects_setting(monkeypatch):
     gui._toggle_wake.assert_not_called()
 
 
+def test_stop_listening_resumes_wake_loop():
+    from types import SimpleNamespace
+
+    gui = _wake_gui()
+    gui.orch.stt = SimpleNamespace(on_speech_start=Mock())
+    gui.mic_btn = SimpleNamespace(configure=Mock())
+    gui._set_level = Mock()
+    gui._listening = True
+    gui._wake_enabled = True
+
+    gui._stop_listening("Stopped.")
+
+    assert gui._listening is False
+    gui._ensure_wake_loop.assert_called_once_with()
+
+
+def test_on_close_stops_wake_and_shuts_down():
+    gui = _wake_gui()
+    gui._wake_enabled = True
+    gui.root.destroy = Mock()
+    gui.orch.shutdown = Mock()
+
+    gui._on_close()
+
+    assert gui._wake_enabled is False
+    gui.orch.shutdown.assert_called_once()
+    gui.root.destroy.assert_called_once()
+
+
 def test_status_line_notes_missing_mic_and_basic_memory():
     line = status_line(make_status("offline", "offline", "offline"))
     assert "no mic" in line

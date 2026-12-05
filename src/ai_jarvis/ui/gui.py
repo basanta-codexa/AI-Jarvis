@@ -498,6 +498,8 @@ class JarvisGUI:
         self.mic_btn.configure(text="MIC", fg_color=COLOR_ACCENT_DIM)
         self.caption_var.set(caption)
         self._set_level(0.0)
+        if self._wake_enabled:
+            self._ensure_wake_loop()
 
     def _listen_loop(self):
         while self._listening:
@@ -571,6 +573,7 @@ class JarvisGUI:
 
     def _on_close(self):
         self._listening = False
+        self._wake_enabled = False
         try:
             self.orch.shutdown()
         except Exception:
