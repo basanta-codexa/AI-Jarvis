@@ -18,6 +18,7 @@ class ToolSpec:
     parameters: dict
     handler: Callable[..., str]
     timeout_s: float | None = None   # optional per-tool execution budget
+    requires_approval: bool = False  # consequential actions (send, launch, exit)
 
 
 class ToolRegistry:
@@ -31,6 +32,10 @@ class ToolRegistry:
 
     def names(self) -> list[str]:
         return list(self._tools)
+
+    def approval_required(self, name: str) -> bool:
+        spec = self._tools.get(name)
+        return bool(spec and spec.requires_approval)
 
     def schemas(self) -> list[dict]:
         return [
@@ -182,7 +187,7 @@ def build_default_registry(orchestrator) -> ToolRegistry:
     registry.register(ToolSpec(
         "open_target", "Open an approved app or website on the user's machine.",
         _string_arg("target", "The app or website, e.g. 'notepad', 'vs code', 'github'."),
-        open_target,
+        open_target, requires_approval=True,
     ))
     registry.register(ToolSpec(
         "search_web", "Open a web search for a query in the user's browser.",
@@ -201,7 +206,7 @@ def build_default_registry(orchestrator) -> ToolRegistry:
     registry.register(ToolSpec(
         "whatsapp_send", "Send a message in the currently open WhatsApp chat.",
         _string_arg("message", "The message text to send."), whatsapp_send,
-        timeout_s=30,
+        timeout_s=30, requires_approval=True,
     ))
     registry.register(ToolSpec(
         "whatsapp_close", "Close WhatsApp Desktop.",
@@ -210,6 +215,6 @@ def build_default_registry(orchestrator) -> ToolRegistry:
     registry.register(ToolSpec(
         "request_shutdown", "Shut down the assistant when the user asks to exit.",
         {"type": "object", "properties": {}},
-        request_shutdown,
+        request_shutdown, requires_approval=True,
     ))
     return registry

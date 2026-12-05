@@ -34,6 +34,17 @@ def test_dispatch_calls_handler_with_arguments():
     assert registry.dispatch("add", {"a": 2, "b": 3}) == "5"
 
 
+def test_consequential_tools_require_approval():
+    registry = build_default_registry(make_orchestrator())
+
+    assert registry.approval_required("whatsapp_send") is True
+    assert registry.approval_required("open_target") is True
+    assert registry.approval_required("request_shutdown") is True
+    assert registry.approval_required("get_time") is False
+    assert registry.approval_required("whatsapp_find") is False
+    assert registry.approval_required("no_such_tool") is False
+
+
 def test_dispatch_enforces_per_tool_timeout_budget():
     import time
 
