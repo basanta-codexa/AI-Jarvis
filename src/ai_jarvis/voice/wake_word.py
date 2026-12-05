@@ -26,8 +26,13 @@ def parse_wake_command(text: str, phrase: str = "hey jarvis") -> tuple[bool, str
     """
     utterance = _normalize(text)
     wake = _normalize(phrase) or "hey jarvis"
-    if utterance == wake:
-        return True, ""
-    if utterance.startswith(wake + " "):
-        return True, utterance[len(wake):].strip()
+    variants = [wake]
+    if wake == "hey jarvis":
+        # Frequent speech-recognition mishearings of the name.
+        variants += ["hey jar was", "hey jarvish", "hay jarvis"]
+    for variant in variants:
+        if utterance == variant:
+            return True, ""
+        if utterance.startswith(variant + " "):
+            return True, utterance[len(variant):].strip()
     return False, ""

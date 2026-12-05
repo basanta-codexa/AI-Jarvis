@@ -19,6 +19,13 @@ def test_parse_rejects_bare_or_nonleading_mentions():
     assert parse_wake_command("what did hey jarvis say") == (False, "")
 
 
+def test_parse_accepts_common_mishearings():
+    assert parse_wake_command("hey jar was what time is it") == (
+        True, "what time is it",
+    )
+    assert parse_wake_command("hay jarvis") == (True, "")
+
+
 def test_parse_normalizes_case_punctuation_and_whitespace():
     assert parse_wake_command("  Hey JARVIS,  what time is it?!") == (
         True, "what time is it",
