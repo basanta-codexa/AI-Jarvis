@@ -663,6 +663,19 @@ def test_ai_fallback_uses_ollama_without_any_api_key(monkeypatch):
     assert client_init.call_args.kwargs["base_url"] == "http://127.0.0.1:11434/v1"
 
 
+def test_offline_message_is_provider_aware(monkeypatch):
+    orchestrator = make_orchestrator()
+
+    monkeypatch.setattr(settings, "AI_PROVIDER", "ollama")
+    ollama_msg = orchestrator._offline_response("xyzzy plugh")
+    assert "Ollama" in ollama_msg
+    assert "OPENAI_API_KEY for full" not in ollama_msg
+
+    monkeypatch.setattr(settings, "AI_PROVIDER", "openai")
+    cloud_msg = orchestrator._offline_response("xyzzy plugh")
+    assert "OPENAI_API_KEY" in cloud_msg
+
+
 def test_get_status_reports_actual_subsystem_availability():
     orchestrator = make_orchestrator()
     orchestrator._ai_provider_status = "fallback"

@@ -328,11 +328,11 @@ class JarvisOrchestrator:
         return self._offline_response(text)
 
     def _offline_response(self, text: str) -> str:
-        """Smart offline responses when no API key."""
+        """Smart offline responses when the AI provider is unavailable."""
         import re
         import random
         from datetime import datetime
-        from ai_jarvis.config.settings import USER_NAME, JARVIS_NAME
+        from ai_jarvis.config.settings import AI_PROVIDER, USER_NAME, JARVIS_NAME
 
         lower = text.lower().strip()
 
@@ -374,6 +374,11 @@ class JarvisOrchestrator:
             if key in lower:
                 return answer
 
+        if AI_PROVIDER == "ollama":
+            return (
+                "I can help with many things offline. Start Ollama (ollama serve) with a "
+                "pulled model, or set a cloud provider API key, for full conversation."
+            )
         return (
             "I can help with many things offline. Connect my AI brain with an OPENAI_API_KEY "
             "for full conversation capabilities."
