@@ -109,6 +109,42 @@ def test_service_falls_back_to_transcript_backend_name():
     assert service.is_available is True
 
 
+class FakeTranscriptSTT:
+    is_available = True
+    unavailable_reason = ""
+    last_error = None
+
+    def __init__(self, utterances):
+        self._utterances = list(utterances)
+
+    def listen(self):
+        return self._utterances.pop(0) if self._utterances else None
+
+    def wait_for_wake_word(self, detector, should_continue=None, timeout_s=None):
+        raise AssertionError("transcript backend must not use frame wait")
+
+
+def test_service_transcript_loop_detects_wake_with_remainder():
+    stt = FakeTranscriptSTT([None, "background noise", "hey jarvis what time is it"])
+    service = WakeWordService(stt, detector=None, backend="transcript")
+
+    result = service.wait()
+
+    assert result.detected is True
+    assert result.remainder == "what time is it"
+    assert result.backend == "transcript"
+
+
+def test_service_transcript_loop_wake_only():
+    stt = FakeTranscriptSTT(["Hey Jarvis!"])
+    service = WakeWordService(stt, detector=None, backend="transcript")
+
+    result = service.wait()
+
+    assert result.detected is True
+    assert result.remainder == ""
+
+
 def test_wake_result_defaults():
     result = WakeResult(detected=True)
     assert result.remainder == ""

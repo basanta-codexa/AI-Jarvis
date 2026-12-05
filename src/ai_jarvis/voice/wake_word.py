@@ -10,6 +10,7 @@ the service are layered on top in following commits.
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass
 
 import numpy as np
@@ -147,7 +148,19 @@ class WakeWordService:
             )
         if self._backend == "openwakeword":
             return WakeResult(False, "", "openwakeword", self.unavailable_reason)
-        return WakeResult(False, "", "transcript", None)  # transcript loop next commit
+        # Transcript fallback: short listen cycles until the phrase appears.
+        deadline = time.monotonic() + timeout_s if timeout_s else None
+        while should_continue is None or should_continue():
+            if deadline is not None and time.monotonic() >= deadline:
+                break
+            text = self.stt.listen()
+            if text:
+                detected, remainder = parse_wake_command(text, self.phrase)
+                if detected:
+                    return WakeResult(True, remainder, "transcript", None)
+            if getattr(self.stt, "last_error", None):
+                return WakeResult(False, "", "transcript", self.stt.last_error)
+        return WakeResult(False, "", "transcript", None)
 
 
 def _normalize(text: str) -> str:
