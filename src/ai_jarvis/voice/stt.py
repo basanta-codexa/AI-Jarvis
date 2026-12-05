@@ -115,6 +115,15 @@ class STT:
         if not self.mic_available or not getattr(detector, "is_available", False):
             return False
         self.last_error = None
+        # Fresh streaming state per wait: without reset, the previous
+        # detection's audio window keeps re-triggering on later speech
+        # (observed live: repeated "Yes?" loops).
+        reset = getattr(detector, "reset", None)
+        if callable(reset):
+            try:
+                reset()
+            except Exception:
+                pass
         frame_samples = int(getattr(detector, "FRAME_SAMPLES", 1280))
         started = time.monotonic()
         try:

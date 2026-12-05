@@ -266,6 +266,26 @@ def test_listen_prepends_calibration_speech_frames(monkeypatch):
     assert seen["samples"] == 25 * 480
 
 
+def test_wait_for_wake_word_resets_detector_before_listening(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    class FakeDetector:
+        FRAME_SAMPLES = 1280
+        is_available = True
+        reset = Mock()
+
+        def feed(self, frame):
+            return True
+
+    monkeypatch.setattr(stt, "sd", NS(
+        InputStream=lambda **kwargs: FakeStream([2000])
+    ))
+    instance = make_stt_instance()
+
+    assert instance.wait_for_wake_word(FakeDetector()) is True
+    FakeDetector.reset.assert_called_once_with()
+
+
 def test_capture_waits_for_speech_and_gives_up_quietly(monkeypatch):
     monkeypatch.setattr(stt, "STT_TIMEOUT", 0.15)   # shrink the wait — no real-time delay
     instance = make_stt_instance()
