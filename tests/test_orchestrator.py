@@ -27,6 +27,7 @@ def make_orchestrator(skill=None):
         add_message=Mock(),
         get_recent=Mock(return_value=[]),
         recall=Mock(return_value=[]),
+        remember=Mock(return_value="Noted"),
     )
     orchestrator.tts = SimpleNamespace(speak=Mock())
     orchestrator.plugins = SimpleNamespace(
@@ -56,6 +57,32 @@ def test_process_routes_skill_and_speaks_response():
     orchestrator.tts.speak.assert_called_once_with("Done.")
     assert orchestrator.on_message.call_args_list[0].args == ("user", "run task")
     assert orchestrator.on_message.call_args_list[1].args == ("jarvis", "Done.")
+
+
+def test_process_auto_saves_durable_self_statement():
+    orchestrator = make_orchestrator()
+
+    async def fallback(_text):
+        return "Noted."
+
+    orchestrator._ai_fallback = fallback
+    asyncio.run(orchestrator.process("my favourite tea is jasmine"))
+
+    orchestrator.memory.remember.assert_called_once_with(
+        "My favourite tea is jasmine."
+    )
+
+
+def test_process_does_not_auto_save_questions():
+    orchestrator = make_orchestrator()
+
+    async def fallback(_text):
+        return "Jasmine, I think."
+
+    orchestrator._ai_fallback = fallback
+    asyncio.run(orchestrator.process("what is my favourite tea?"))
+
+    orchestrator.memory.remember.assert_not_called()
 
 
 def test_process_executes_skill_named_ai_when_it_has_a_command():

@@ -1,7 +1,7 @@
 import json
 
 from ai_jarvis.core import memory as memory_module
-from ai_jarvis.core.memory import MemorySystem
+from ai_jarvis.core.memory import MemorySystem, extract_durable_fact
 
 
 def make_memory(monkeypatch, tmp_path):
@@ -98,6 +98,37 @@ def test_forget_all_wipes_sqlite_facts(monkeypatch, tmp_path):
 
     assert restarted._sqlite.count() == 0
     assert restarted.recall("secret") == ["No relevant memories found."]
+
+
+def test_extract_durable_fact_recognizes_self_statements():
+    cases = {
+        "my favourite tea is jasmine": "My favourite tea is jasmine.",
+        "My favorite color is blue.": "My favorite color is blue.",
+        "my name is Basanta": "My name is Basanta.",
+        "I live in Bhubaneswar": "I live in Bhubaneswar.",
+        "I am from Odisha": "I am from Odisha.",
+        "I am 25 years old": "I am 25 years old.",
+        "I like coffee": "I like coffee.",
+        "I love playing chess": "I love playing chess.",
+        "hello, my favourite food is pizza": "My favourite food is pizza.",
+    }
+    for text, expected in cases.items():
+        assert extract_durable_fact(text) == expected, text
+
+
+def test_extract_durable_fact_ignores_questions_commands_and_transience():
+    rejected = [
+        "what is my favourite tea?",
+        "is my favourite tea jasmine?",
+        "remember that I like tea",          # handled by the memory skill
+        "I am happy today",                   # transient mood
+        "I don't like coffee",                # negated preference pattern
+        "tell me about the moon",
+        "open notepad",
+        "my favourite tea is what?",          # question value
+    ]
+    for text in rejected:
+        assert extract_durable_fact(text) is None, text
 
 
 def test_fallback_recall_respects_result_limit(monkeypatch, tmp_path):

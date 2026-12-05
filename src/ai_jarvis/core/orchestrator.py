@@ -12,7 +12,7 @@ from pathlib import Path
 from openai import APIError, AsyncOpenAI
 
 from ai_jarvis.core.plugin_manager import PluginManager
-from ai_jarvis.core.memory import MemorySystem
+from ai_jarvis.core.memory import MemorySystem, extract_durable_fact
 from ai_jarvis.core.lookup import (
     duckduckgo_answer, web_results, wikipedia_search, wikipedia_summary,
 )
@@ -80,6 +80,17 @@ class JarvisOrchestrator:
         text = text.strip()
         self.on_message("user", text)
         self.memory.add_message("user", text)
+
+        # Auto-save clear durable self-statements ("my favourite tea is …").
+        # Explicit "remember …" is left to the memory skill (no duplicates).
+        remember = getattr(self.memory, "remember", None)
+        if callable(remember) and not re.match(r"\s*remember\b", text, re.IGNORECASE):
+            try:
+                fact = extract_durable_fact(text)
+                if fact:
+                    remember(fact)
+            except Exception:
+                pass  # extraction is an enhancement, never a hard dependency
 
         # 1. Try specific skills first (non-AI skills take priority)
         match = self.plugins.find_skill(text)

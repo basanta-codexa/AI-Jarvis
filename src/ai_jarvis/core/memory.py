@@ -43,6 +43,83 @@ def _tokens(text: str) -> set[str]:
     }
 
 
+# Only explicit, durable self-statements are auto-saved. Questions, commands
+# and transient moods ("I am happy") are deliberately ignored.
+# Each entry: (pattern, head-builder, value-group-index or 0 for "whole match").
+_FACT_PATTERNS = [
+    (
+        re.compile(r"\bmy (favourite|favorite)\s+([a-z][a-z ]*?)\s+is\s+(.+)", re.IGNORECASE),
+        lambda m: f"My {m.group(1).lower()} {m.group(2).strip()} is",
+        3,
+    ),
+    (
+        re.compile(r"\bmy name is\s+(.+)", re.IGNORECASE),
+        lambda m: "My name is",
+        1,
+    ),
+    (
+        re.compile(r"\bi live in\s+(.+)", re.IGNORECASE),
+        lambda m: "I live in",
+        1,
+    ),
+    (
+        re.compile(r"\bi am from\s+(.+)", re.IGNORECASE),
+        lambda m: "I am from",
+        1,
+    ),
+    (
+        re.compile(r"\bi am\s+(\d{1,3})\s+years old\b", re.IGNORECASE),
+        lambda m: f"I am {m.group(1)} years old",
+        0,
+    ),
+    (
+        re.compile(r"\bi (like|love|prefer)\s+(.+)", re.IGNORECASE),
+        lambda m: f"I {m.group(1).lower()}",
+        2,
+    ),
+]
+
+_NON_FACT_VALUES = frozenset({
+    "what", "who", "where", "when", "why", "how", "you", "it", "that", "this",
+})
+_COMMAND_PREFIXES = (
+    "what", "who", "where", "when", "why", "how", "do ", "does ", "is ",
+    "are ", "can ", "could ", "tell", "explain", "remember", "open",
+    "search", "send", "find", "close",
+)
+
+
+def _clean_fact_value(value: str) -> str | None:
+    first_sentence = re.split(r"[.!?](?:\s|$)", value.strip())[0].strip()
+    cleaned = first_sentence.strip().strip(",").strip()
+    if len(cleaned) < 2 or len(cleaned) > 80:
+        return None
+    if cleaned.lower() in _NON_FACT_VALUES or "?" in cleaned:
+        return None
+    return cleaned
+
+
+def extract_durable_fact(text: str) -> str | None:
+    """Return a normalized durable fact from a clear self-statement, or None."""
+    if not text or "?" in text:
+        return None
+    lower = text.lower().strip()
+    if lower.startswith(_COMMAND_PREFIXES):
+        return None
+    for pattern, head_builder, value_group in _FACT_PATTERNS:
+        match = pattern.search(text)
+        if not match:
+            continue
+        head = head_builder(match).strip()
+        if value_group == 0:
+            return f"{head}."
+        cleaned_value = _clean_fact_value(match.group(value_group))
+        if cleaned_value is None:
+            return None
+        return f"{head} {cleaned_value}."
+    return None
+
+
 class MemorySystem:
     """Hybrid memory: vector store for facts + JSON for conversation history."""
 
