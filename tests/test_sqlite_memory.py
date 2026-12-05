@@ -74,6 +74,45 @@ def test_deduplicate_keeps_earliest_and_removes_variants(tmp_path):
     store.close()
 
 
+def test_tasks_add_list_and_complete(tmp_path):
+    db = tmp_path / "memory.db"
+    store = SQLiteMemoryStore(db)
+    later = store.add_task("Prepare demo", due_at="2026-12-31")
+    sooner = store.add_task("Buy groceries", due_at="2026-01-01")
+    undated = store.add_task("Read a book")
+
+    tasks = store.list_tasks()
+    # Dated tasks first (soonest due first), undated last.
+    assert [t["id"] for t in tasks] == [sooner, later, undated]
+    assert tasks[0]["status"] == "pending"
+    assert tasks[0]["created_at"]
+
+    assert store.complete_task(sooner) is True
+    assert store.complete_task("missing-id") is False
+    assert [t["title"] for t in store.list_tasks(status="pending")] == [
+        "Prepare demo", "Read a book",
+    ]
+    completed = store.list_tasks(status="completed")
+    assert completed[0]["completed_at"]
+
+    store.close()
+    reopened = SQLiteMemoryStore(db)
+    assert len(reopened.list_tasks()) == 3   # persisted across reopen
+    reopened.close()
+
+
+def test_tasks_delete_and_validation(tmp_path):
+    store = make_store(tmp_path)
+    task_id = store.add_task("Temporary task")
+    assert store.delete_task(task_id) is True
+    assert store.delete_task(task_id) is False
+    assert store.list_tasks() == []
+
+    with pytest.raises(ValueError):
+        store.add_task("   ")
+    store.close()
+
+
 def test_add_validates_input(tmp_path):
     store = make_store(tmp_path)
     with pytest.raises(ValueError):

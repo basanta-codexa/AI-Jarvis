@@ -29,6 +29,16 @@ CREATE TABLE IF NOT EXISTS memories (
 );
 CREATE INDEX IF NOT EXISTS idx_memories_created
     ON memories(created_at);
+CREATE TABLE IF NOT EXISTS tasks (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    due_at TEXT,
+    created_at TEXT NOT NULL,
+    completed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_tasks_status_due
+    ON tasks(status, due_at);
 """
 
 
@@ -120,6 +130,54 @@ class SQLiteMemoryStore:
                 )
                 self._conn.commit()
             return len(duplicate_ids)
+
+    # ── Tasks (Stage 10 foundation; not wired into chat yet) ────────
+
+    def add_task(self, title: str, due_at: str | None = None) -> str:
+        text = (title or "").strip()
+        if not text:
+            raise ValueError("task title must not be empty")
+        due = due_at.strip() if isinstance(due_at, str) and due_at.strip() else None
+        task_id = uuid.uuid4().hex
+        created_at = datetime.now(timezone.utc).isoformat()
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO tasks (id, title, status, due_at, created_at)"
+                " VALUES (?, ?, 'pending', ?, ?)",
+                (task_id, text, due, created_at),
+            )
+            self._conn.commit()
+        return task_id
+
+    def list_tasks(self, status: str | None = None, limit: int = 20) -> list[dict]:
+        query = (
+            "SELECT id, title, status, due_at, created_at, completed_at FROM tasks"
+        )
+        params: tuple = ()
+        if status:
+            query += " WHERE status = ?"
+            params = (status,)
+        query += " ORDER BY (due_at IS NULL), due_at ASC, created_at ASC, rowid ASC LIMIT ?"
+        with self._lock:
+            rows = self._conn.execute(query, (*params, limit)).fetchall()
+        return [dict(row) for row in rows]
+
+    def complete_task(self, task_id: str) -> bool:
+        with self._lock:
+            cursor = self._conn.execute(
+                "UPDATE tasks SET status = 'completed', completed_at = ? WHERE id = ?",
+                (datetime.now(timezone.utc).isoformat(), task_id),
+            )
+            self._conn.commit()
+            return cursor.rowcount > 0
+
+    def delete_task(self, task_id: str) -> bool:
+        with self._lock:
+            cursor = self._conn.execute(
+                "DELETE FROM tasks WHERE id = ?", (task_id,)
+            )
+            self._conn.commit()
+            return cursor.rowcount > 0
 
     def forget_all(self) -> None:
         with self._lock:
