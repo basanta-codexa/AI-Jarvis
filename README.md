@@ -13,9 +13,10 @@ A Python desktop assistant that talks, listens, and remembers — built around a
 - **Converse** — one prompt does the routing: built-in skills (time, date, system status, app/website launcher, web search, memory) answer directly; everything else goes to an AI provider, with deterministic offline fallbacks when no key is set or a request fails.
 - **Voice in** — microphone capture via `sounddevice` with room-noise calibration, voice-onset detection, and automatic re-listening after the assistant finishes speaking. Voice input is transcribed by Google Web Speech.
 - **Voice out** — Windows text-to-speech through PowerShell System.Speech; speech is queued and never blocks the UI.
+- **Wake word** — optional passive listening: say "Hey JARVIS" (button `WAKE` in the GUI, or `python main.py --wake` in a terminal). Saying the phrase plus a command in one breath works too ("Hey JARVIS, what time is it"). Uses the offline openWakeWord keyword model when installed (`pip install -e ".[voice]"`), otherwise falls back to transcript matching. Off by default (`WAKE_WORD_ENABLED`).
 - **Remember** — conversation history in local JSON (atomic writes; a corrupt file is backed up, never silently erased). Optional semantic memory via ChromaDB for recall (`pip install -e ".[vector]"`). `forget everything` wipes both stores — verified, not just claimed.
 - **Honest status** — the UI shows only real subsystem state (AI provider, microphone, memory); there are no invented dashboards.
-- **CLI mode** — the same assistant in a plain terminal: `python main.py --cli`.
+- **CLI mode** — the same assistant in a plain terminal: `python main.py --cli` (typed commands) or `python main.py --wake` (wake-word voice mode).
 
 ## Requirements
 
