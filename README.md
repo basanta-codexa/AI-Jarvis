@@ -62,13 +62,17 @@ All settings come from `.env` in the project root (see `.env.example`). Common k
 | Variable | Description | Default |
 |---|---|---|
 | `USER_NAME` | Name used in greetings | `Sir` |
-| `AI_PROVIDER` | `openai`, `openrouter`, `grok`, or `groq` | `openai` |
-| `OPENAI_API_KEY` | Key for the selected provider (or empty for offline mode) | — |
+| `AI_PROVIDER` | `ollama` (free, local), `openai`, `openrouter`, `grok`, or `groq` | `openai` |
+| `OPENAI_API_KEY` | Key for the selected provider (empty for ollama/offline) | — |
 | `AI_MODEL` | Model identifier accepted by the provider | `gpt-3.5-turbo` |
 | `AI_TEMPERATURE` | Response creativity | `0.7` |
 | `AI_MAX_TOKENS` | Max response tokens | `600` |
-| `AI_REQUEST_TIMEOUT` | Request timeout in seconds | `30` |
+| `AI_REQUEST_TIMEOUT` | Request timeout in seconds | `30` (`120` for ollama) |
 | `AI_MAX_RETRIES` | Retries on transient provider errors | `1` |
+| `WAKE_WORD_ENABLED` | Auto-start wake-word listening in the GUI | `false` |
+| `WAKE_WORD_BACKEND` | `auto`, `openwakeword`, or `transcript` | `auto` |
+| `WAKE_WORD_PHRASE` | Activation phrase | `hey jarvis` |
+| `WAKE_WORD_THRESHOLD` | openWakeWord score threshold (0.0–1.0) | `0.5` |
 
 `.env` is git-ignored and must stay that way; rotate any key that has ever been committed or shared.
 
