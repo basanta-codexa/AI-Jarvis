@@ -14,6 +14,44 @@ def test_openwakeword_detector_reports_availability_honestly():
         assert detector.feed(np.zeros(1280, dtype=np.int16)) is False
 
 
+def make_frame_detector(scores, threshold=0.5):
+    detector = OpenWakeWordDetector.__new__(OpenWakeWordDetector)
+    detector.threshold = threshold
+    detector.model_name = "hey_jarvis"
+    detector._buffer = np.empty(0, dtype=np.int16)
+    detector.is_available = True
+    detector.unavailable_reason = ""
+    remaining = iter(scores)
+    chunks = []
+
+    class FakeModel:
+        def predict(self, chunk):
+            chunks.append(np.asarray(chunk).copy())
+            return {"hey_jarvis_v0.1": next(remaining, 0.0)}
+
+    detector._model = FakeModel()
+    detector._chunks = chunks
+    return detector
+
+
+def test_detector_buffers_partial_frames_until_1280_samples():
+    detector = make_frame_detector([0.1])
+    frame = np.zeros(480, dtype=np.int16)
+
+    assert detector.feed(frame) is False
+    assert detector.feed(frame) is False
+    assert detector._chunks == []          # nothing predicted yet
+    assert detector.feed(frame) is False   # 1440 samples -> one prediction
+    assert [len(c) for c in detector._chunks] == [1280]
+    assert detector._buffer.size == 160    # leftover retained
+
+
+def test_detector_detects_at_or_above_threshold():
+    frame = np.zeros(1280, dtype=np.int16)
+    assert make_frame_detector([0.5]).feed(frame) is True
+    assert make_frame_detector([0.49]).feed(frame) is False
+
+
 def test_wake_result_defaults():
     result = WakeResult(detected=True)
     assert result.remainder == ""

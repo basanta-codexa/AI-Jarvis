@@ -62,7 +62,26 @@ class OpenWakeWordDetector:
                 pass
 
     def feed(self, frame) -> bool:
-        return False  # replaced by buffered prediction in the next commit
+        """Feed arbitrary-sized int16 audio; True when score >= threshold."""
+        if not self.is_available or self._model is None:
+            return False
+        data = np.asarray(frame).reshape(-1).astype(np.int16, copy=False)
+        if data.size:
+            self._buffer = (
+                np.concatenate([self._buffer, data]) if self._buffer.size else data
+            )
+        detected = False
+        while self._buffer.size >= self.FRAME_SAMPLES:
+            chunk = self._buffer[: self.FRAME_SAMPLES]
+            self._buffer = self._buffer[self.FRAME_SAMPLES:]
+            scores = self._model.predict(chunk) or {}
+            try:
+                values = [float(v) for v in scores.values()]
+            except AttributeError:
+                values = []
+            if values and max(values) >= self.threshold:
+                detected = True
+        return detected
 
 
 def _normalize(text: str) -> str:
