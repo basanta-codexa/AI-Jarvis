@@ -106,6 +106,36 @@ class STT:
         raw = np.concatenate(frames).astype(np.int16).tobytes()
         return self._transcribe(sr.AudioData(raw, SAMPLE_RATE, 2))
 
+    def wait_for_wake_word(
+        self, detector, should_continue=None, timeout_s: float | None = None
+    ) -> bool:
+        """Stream audio into a frame detector until it fires or asked to stop."""
+        if not self.mic_available or not getattr(detector, "is_available", False):
+            return False
+        self.last_error = None
+        frame_samples = int(getattr(detector, "FRAME_SAMPLES", 1280))
+        started = time.monotonic()
+        try:
+            with sd.InputStream(
+                samplerate=SAMPLE_RATE, channels=1, dtype="int16",
+                blocksize=frame_samples,
+            ) as stream:
+                while should_continue is None or should_continue():
+                    if timeout_s is not None and time.monotonic() - started >= timeout_s:
+                        break
+                    frame = stream.read(frame_samples)[0]
+                    self._emit_level(_rms(frame))
+                    if detector.feed(frame):
+                        self._unavailable_reason = ""
+                        self._emit_level(0.0)
+                        return True
+        except Exception as e:
+            self._unavailable_reason = f"Wake-word error ({e})"
+            self.last_error = self._unavailable_reason
+            print(f"[STT] {self._unavailable_reason}")
+        self._emit_level(0.0)
+        return False
+
     def _emit_level(self, volume: float):
         """Forward the mic level (0..1) to the UI, if a callback is set."""
         cb = self.on_volume
