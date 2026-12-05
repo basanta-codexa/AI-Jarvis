@@ -245,9 +245,12 @@ def test_listen_prepends_calibration_speech_frames(monkeypatch):
     )
     instance._capture_phrase = lambda stream, threshold: [block] * 20
     seen = {}
-    instance._transcribe = lambda audio: (
-        seen.setdefault("samples", len(audio.get_raw_data()) // 2) or "hello"
-    )
+
+    def fake_transcribe(audio):
+        seen["samples"] = len(audio.get_raw_data()) // 2
+        return "hello"
+
+    instance._transcribe = fake_transcribe
 
     assert instance.listen() == "hello"
     assert seen["samples"] == 25 * 480
