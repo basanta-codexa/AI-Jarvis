@@ -39,9 +39,21 @@ def status_line(status: dict) -> str:
     }.get(ai, "Offline mode")
     mic = "mic ready" if status.get("stt") == "online" else "no mic"
     memory = "memory on" if status.get("memory", {}).get("vector_memory") == "online" else "memory basic"
+    wake_segment = ""
+    if "wake_word" in status:
+        wake = status.get("wake_word") or {}
+        display = {"openwakeword": "openWakeWord"}.get(
+            wake.get("backend", ""), wake.get("backend", "")
+        )
+        if wake.get("enabled"):
+            wake_segment = f" · wake on ({display})"
+        elif wake.get("available"):
+            wake_segment = " · wake ready"
+        else:
+            wake_segment = " · wake unavailable"
     facts = status.get("memory", {}).get("structured_memories", 0) or 0
     suffix = f" · {facts} fact{'s' if facts != 1 else ''}" if facts else ""
-    return f"{base} · {mic} · {memory}{suffix}"
+    return f"{base} · {mic} · {memory}{wake_segment}{suffix}"
 
 
 def _lerp(a: str, b: str, t: float) -> str:

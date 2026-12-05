@@ -3,16 +3,36 @@ from unittest.mock import Mock
 from ai_jarvis.ui.gui import JarvisGUI, status_line
 
 
-def make_status(ai="offline", stt="offline", vector="offline", facts=0):
-    return {
+def make_status(ai="offline", stt="offline", vector="offline", facts=0, wake=None):
+    status = {
         "ai": ai,
         "stt": stt,
         "memory": {"vector_memory": vector, "structured_memories": facts},
     }
+    if wake is not None:
+        status["wake_word"] = wake
+    return status
 
 
 def test_status_line_reports_online_ai_and_available_subsystems():
     assert status_line(make_status("online", "online", "online")) == "Online · mic ready · memory on"
+
+
+def test_status_line_reports_wake_states():
+    on = status_line(make_status(wake={
+        "enabled": True, "available": True, "backend": "openwakeword",
+    }))
+    assert on.endswith("wake on (openWakeWord)")
+
+    ready = status_line(make_status(wake={
+        "enabled": False, "available": True, "backend": "transcript",
+    }))
+    assert ready.endswith("wake ready")
+
+    unavailable = status_line(make_status(wake={
+        "enabled": False, "available": False, "backend": "unavailable",
+    }))
+    assert unavailable.endswith("wake unavailable")
 
 
 def test_status_line_marks_configured_ai_as_unverified():
