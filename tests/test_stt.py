@@ -68,6 +68,37 @@ def test_capture_fires_speech_start_and_volume():
     assert any(call.args[0] > 0.5 for call in instance.on_volume.call_args_list)
 
 
+def test_successful_listen_clears_stale_unavailable_reason(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    class FakeInputStream:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, block_size):
+            return np.zeros((block_size, 1), dtype=np.int16), False
+
+    monkeypatch.setattr(stt, "sd", NS(InputStream=FakeInputStream))
+    instance = stt.STT.__new__(stt.STT)
+    instance.mic_available = True
+    instance._unavailable_reason = "Microphone error (old failure)"
+    instance.last_error = None
+    instance._cached_threshold = None
+    instance._calibrate = lambda stream, force=True: 1000.0
+    block = np.full((480, 1), 2000, dtype=np.int16)
+    instance._capture_phrase = lambda stream, threshold: [block] * 20
+    instance._transcribe = lambda audio: "hello jarvis"
+
+    assert instance.listen() == "hello jarvis"
+    assert instance.unavailable_reason == ""
+
+
 def test_capture_ignores_single_noise_spike_before_speech():
     instance = make_stt_instance()
     # One loud block surrounded by silence must NOT start recording.

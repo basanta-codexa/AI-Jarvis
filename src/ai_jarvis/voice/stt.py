@@ -100,6 +100,7 @@ class STT:
 
         if not frames:
             return None
+        self._unavailable_reason = ""   # mic demonstrably works now
         if len(frames) * BLOCK / SAMPLE_RATE < MIN_PHRASE_SECONDS:
             return None                      # too short to be real speech
         raw = np.concatenate(frames).astype(np.int16).tobytes()
