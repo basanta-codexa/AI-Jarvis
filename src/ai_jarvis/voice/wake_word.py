@@ -9,17 +9,25 @@ the service are layered on top in following commits.
 """
 from __future__ import annotations
 
+import re
+
+
+def _normalize(text: str) -> str:
+    lowered = re.sub(r"[^a-z0-9 ]", " ", (text or "").lower())
+    return re.sub(r"\s+", " ", lowered).strip()
+
 
 def parse_wake_command(text: str, phrase: str = "hey jarvis") -> tuple[bool, str]:
     """Detect a wake phrase at the START of an utterance.
 
     Returns (detected, remainder) where remainder is any command spoken
     after the wake phrase ("" when the user only said the wake phrase).
+    Matching is case- and punctuation-insensitive.
     """
-    utterance = (text or "").strip().lower()
-    wake = (phrase or "hey jarvis").strip().lower()
+    utterance = _normalize(text)
+    wake = _normalize(phrase) or "hey jarvis"
     if utterance == wake:
         return True, ""
     if utterance.startswith(wake + " "):
-        return True, utterance[len(wake):].strip(" ,:-")
+        return True, utterance[len(wake):].strip()
     return False, ""
