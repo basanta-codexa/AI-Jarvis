@@ -210,6 +210,18 @@ def test_on_close_stops_wake_and_shuts_down():
     gui.root.destroy.assert_called_once()
 
 
+def test_disable_wake_resets_flag_button_and_orchestrator():
+    gui = _wake_gui()
+    gui._wake_enabled = True
+
+    gui._disable_wake("Wake word off.")
+
+    assert gui._wake_enabled is False
+    gui.orch.set_wake_word_enabled.assert_called_with(False)
+    assert gui.wake_btn.configure.call_args.kwargs["fg_color"] != "red"
+    gui.caption_var.set.assert_called_with("Wake word off.")
+
+
 def test_status_line_notes_missing_mic_and_basic_memory():
     line = status_line(make_status("offline", "offline", "offline"))
     assert "no mic" in line
