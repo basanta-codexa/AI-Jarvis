@@ -243,6 +243,18 @@ def test_service_transcript_loop_respects_stop_flag():
     assert stt._utterances == ["hey jarvis"]  # listen() never called
 
 
+def test_service_supports_custom_wake_phrase():
+    stt = FakeTranscriptSTT(["hey computer open notepad"])
+    service = WakeWordService(
+        stt, detector=None, backend="transcript", phrase="hey computer"
+    )
+
+    result = service.wait()
+
+    assert result.detected is True
+    assert result.remainder == "open notepad"
+
+
 def test_wake_result_defaults():
     result = WakeResult(detected=True)
     assert result.remainder == ""
