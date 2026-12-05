@@ -20,6 +20,7 @@ from ai_jarvis.core.lookup import (
 from ai_jarvis.core.tools import ToolRegistry, build_default_registry
 from ai_jarvis.voice.tts import TTS
 from ai_jarvis.voice.stt import STT
+from ai_jarvis.voice.wake_word import WakeWordService
 from ai_jarvis.config import settings
 
 
@@ -54,6 +55,13 @@ class JarvisOrchestrator:
         self.memory = MemorySystem(self.data_dir)
         self.tts = TTS()
         self.stt = STT()
+        self.wake_word_service = WakeWordService(
+            self.stt,
+            backend=settings.WAKE_WORD_BACKEND,
+            phrase=settings.WAKE_WORD_PHRASE,
+            threshold=settings.WAKE_WORD_THRESHOLD,
+        )
+        self._wake_word_enabled = False
         self.plugins = PluginManager(self)
 
         # Load all skills

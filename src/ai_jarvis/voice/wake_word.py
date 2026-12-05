@@ -101,8 +101,19 @@ class WakeWordService:
         self.phrase = phrase
         self._backend = backend
         self._detector = detector
-        if self._detector is None and backend in {"auto", "openwakeword"}:
-            self._detector = OpenWakeWordDetector(threshold=threshold)
+        self._detector_requested = detector is not None
+        self._threshold = threshold
+
+    def _ensure_detector(self):
+        """Create the frame detector on first use (never at startup)."""
+        if (
+            self._detector is None
+            and not self._detector_requested
+            and self._backend in {"auto", "openwakeword"}
+        ):
+            self._detector_requested = True
+            self._detector = OpenWakeWordDetector(threshold=self._threshold)
+        return self._detector
 
     @property
     def _frame_available(self) -> bool:
@@ -131,11 +142,15 @@ class WakeWordService:
     def unavailable_reason(self) -> str:
         if self.is_available:
             return ""
-        if self._backend == "openwakeword" and self._detector is not None:
-            return getattr(self._detector, "unavailable_reason", "") or "openWakeWord unavailable"
+        if self._backend == "openwakeword":
+            detector = self._ensure_detector()
+            if detector is not None:
+                return getattr(detector, "unavailable_reason", "") or "openWakeWord unavailable"
+            return "openWakeWord unavailable"
         return getattr(self.stt, "unavailable_reason", "") or "microphone unavailable"
 
     def wait(self, should_continue=None, timeout_s: float | None = None) -> WakeResult:
+        self._ensure_detector()
         if self._frame_available:
             detected = self.stt.wait_for_wake_word(
                 self._detector, should_continue=should_continue, timeout_s=timeout_s

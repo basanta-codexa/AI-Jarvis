@@ -175,6 +175,29 @@ def test_service_openwakeword_only_reports_unavailable():
     assert "openWakeWord unavailable" in result.error
 
 
+def test_service_creates_frame_detector_lazily(monkeypatch):
+    from ai_jarvis.voice import wake_word as wake_module
+
+    created = []
+
+    class FakeDetector:
+        backend_name = "openwakeword"
+        is_available = False
+        unavailable_reason = "openWakeWord unavailable (fake)"
+
+        def __init__(self, threshold=0.5, model_name="hey_jarvis"):
+            created.append(threshold)
+
+    monkeypatch.setattr(wake_module, "OpenWakeWordDetector", FakeDetector)
+    stt = FakeTranscriptSTT(["hey jarvis"])
+    service = WakeWordService(stt, backend="auto")
+
+    assert created == []                 # nothing built at construction
+    result = service.wait()
+    assert result.detected is True       # fell back to transcript
+    assert created == [0.5]              # built exactly once, on first wait
+
+
 def test_wake_result_defaults():
     result = WakeResult(detected=True)
     assert result.remainder == ""
