@@ -1,17 +1,22 @@
-"""SQLite-backed structured memory (Stage 5 foundation).
+"""SQLite-backed structured memory (goal Stage 5).
 
-This module is intentionally NOT wired into the orchestrator yet. It proves
-the storage layer for goal Stage 5 (structured memories with category,
-importance and timestamps) alongside the existing JSON/Chroma memory, so a
-later step can swap storage behind the same interface safely.
+Durable structured facts (category, importance, timestamps) stored locally.
+`MemorySystem` wires this in as the durable copy behind basic-mode recall,
+alongside JSON conversation history and optional ChromaDB semantic memory.
 """
 from __future__ import annotations
 
+import re
 import sqlite3
 import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+
+
+def fact_key(text: str) -> str:
+    """Normalized identity of a fact, ignoring case and punctuation."""
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", text.lower())).strip()
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS memories (
@@ -89,6 +94,32 @@ class SQLiteMemoryStore:
         with self._lock:
             row = self._conn.execute("SELECT COUNT(*) FROM memories").fetchone()
         return int(row[0])
+
+    def deduplicate(self) -> int:
+        """Delete normalized-duplicate rows, keeping the earliest of each.
+
+        Returns how many rows were removed. Safe on an empty store.
+        """
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id, content FROM memories"
+                " ORDER BY created_at ASC, rowid ASC"
+            ).fetchall()
+            seen: set[str] = set()
+            duplicate_ids = []
+            for row in rows:
+                key = fact_key(row["content"])
+                if key and key in seen:
+                    duplicate_ids.append(row["id"])
+                elif key:
+                    seen.add(key)
+            if duplicate_ids:
+                self._conn.executemany(
+                    "DELETE FROM memories WHERE id = ?",
+                    [(mid,) for mid in duplicate_ids],
+                )
+                self._conn.commit()
+            return len(duplicate_ids)
 
     def forget_all(self) -> None:
         with self._lock:

@@ -56,6 +56,24 @@ def test_forget_all_clears_everything(tmp_path):
     store.close()
 
 
+def test_deduplicate_keeps_earliest_and_removes_variants(tmp_path):
+    store = make_store(tmp_path)
+    store.add("My favourite tea is jasmine.")
+    store.add("my favourite tea is jasmine")       # duplicate, no period
+    store.add("MY FAVOURITE TEA IS JASMINE!")      # duplicate, case/punct
+    store.add("I live in Odisha")
+
+    removed = store.deduplicate()
+
+    assert removed == 2
+    assert store.count() == 2
+    contents = [r["content"] for r in store.list_recent()]
+    assert "My favourite tea is jasmine." in contents  # earliest kept
+    # Idempotent: a second pass removes nothing.
+    assert store.deduplicate() == 0
+    store.close()
+
+
 def test_add_validates_input(tmp_path):
     store = make_store(tmp_path)
     with pytest.raises(ValueError):

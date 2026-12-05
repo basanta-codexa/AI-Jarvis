@@ -148,6 +148,19 @@ def test_remember_deduplicates_fact_across_paths_and_punctuation(monkeypatch, tm
     assert restarted._sqlite.count() == 1
 
 
+def test_startup_cleanup_removes_stored_duplicates(monkeypatch, tmp_path):
+    memory = make_memory(monkeypatch, tmp_path)
+    # Bypass MemorySystem's dedupe guard by writing raw duplicates,
+    # simulating rows created before the guard existed.
+    memory._sqlite.add("My favourite tea is jasmine.")
+    memory._sqlite.add("My favourite tea is jasmine")
+
+    restarted = make_memory(monkeypatch, tmp_path)
+
+    assert restarted._sqlite.count() == 1
+    assert restarted.recall("jasmine tea") == ["My favourite tea is jasmine."]
+
+
 def test_fallback_recall_respects_result_limit(monkeypatch, tmp_path):
     memory = make_memory(monkeypatch, tmp_path)
     for note in ("tea one", "tea two", "tea three"):

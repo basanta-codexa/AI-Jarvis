@@ -21,7 +21,7 @@ except ImportError:
     _VECTOR_AVAILABLE = False
 
 from ai_jarvis.config.settings import VECTOR_MEMORY_ENABLED
-from ai_jarvis.core.sqlite_memory import SQLiteMemoryStore
+from ai_jarvis.core.sqlite_memory import SQLiteMemoryStore, fact_key as _fact_key
 
 COLLECTION_NAME = "jarvis_memory"
 MAX_HISTORY = 500
@@ -89,11 +89,6 @@ _COMMAND_PREFIXES = (
 )
 
 
-def _fact_key(text: str) -> str:
-    """Normalized identity of a fact, ignoring case and punctuation."""
-    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", text.lower())).strip()
-
-
 def _clean_fact_value(value: str) -> str | None:
     first_sentence = re.split(r"[.!?](?:\s|$)", value.strip())[0].strip()
     cleaned = first_sentence.strip().strip(",").strip()
@@ -146,6 +141,9 @@ class MemorySystem:
         self._sqlite: SQLiteMemoryStore | None = None
         try:
             self._sqlite = SQLiteMemoryStore(self.data_dir / "memory.db")
+            removed = self._sqlite.deduplicate()
+            if removed:
+                print(f"[Memory] Removed {removed} duplicate stored fact(s)")
             stored = self._sqlite.list_recent(limit=1000)
             self._fallback_notes = [row["content"] for row in reversed(stored)]
         except Exception as e:
