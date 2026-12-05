@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import time
 from pathlib import Path
 
 from openai import APIError, AsyncOpenAI
@@ -291,10 +292,13 @@ class JarvisOrchestrator:
                             )
                         else:
                             executed.add(key)
-                            self.on_message(
-                                "system", f"Tool executed: {call.function.name}"
-                            )
+                            started = time.monotonic()
                             result = tools.dispatch(call.function.name, arguments)
+                            elapsed = time.monotonic() - started
+                            self.on_message(
+                                "system",
+                                f"Tool executed: {call.function.name} ({elapsed:.2f}s)",
+                            )
                         messages.append({
                             "role": "tool",
                             "tool_call_id": call.id,
