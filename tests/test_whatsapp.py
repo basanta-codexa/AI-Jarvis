@@ -107,6 +107,21 @@ def test_send_various_natural_phrasings():
     assert ctrl.calls == []  # no recipient and no prior chat — safely rejected
 
 
+def test_incomplete_send_commands_fail_without_side_effects():
+    cases = [
+        ("send a message to", "What should I send?"),
+        ("send a message to maheswar", "What should I send?"),
+        ("send hello to", "Mention a name first"),
+    ]
+    for text, expected in cases:
+        manager, ctrl = make_manager()
+        skill_name, result = run(manager, text)
+        assert skill_name == "whatsapp", text
+        assert result.success is False, text
+        assert expected in result.response, text
+        assert ctrl.calls == [], text
+
+
 def test_existing_skills_still_route_normally():
     manager, _ = make_manager()
     assert run(manager, "open notepad")[0] == "system"
