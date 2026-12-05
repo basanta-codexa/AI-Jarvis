@@ -11,6 +11,14 @@ def test_parse_wake_phrase_with_command_remainder():
     assert remainder == "what time is it"
 
 
+def test_parse_rejects_bare_or_nonleading_mentions():
+    # Bare name or mid-sentence mention must not activate passive listening.
+    assert parse_wake_command("jarvis") == (False, "")
+    assert parse_wake_command("tell me about hey jarvis movies") == (False, "")
+    assert parse_wake_command("hey jarvison what time is it") == (False, "")
+    assert parse_wake_command("what did hey jarvis say") == (False, "")
+
+
 def test_parse_normalizes_case_punctuation_and_whitespace():
     assert parse_wake_command("  Hey JARVIS,  what time is it?!") == (
         True, "what time is it",
