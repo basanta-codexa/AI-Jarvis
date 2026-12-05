@@ -255,6 +255,31 @@ def test_service_supports_custom_wake_phrase():
     assert result.remainder == "open notepad"
 
 
+def test_detector_downloads_model_once_when_file_missing(monkeypatch):
+    import sys
+    from types import SimpleNamespace as NS
+
+    attempts = {"n": 0}
+
+    class FakeModel:
+        def __init__(self, wakeword_models=None, inference_framework=None):
+            attempts["n"] += 1
+            if attempts["n"] == 1:
+                raise RuntimeError("NO_SUCHFILE")
+
+    downloads = []
+    monkeypatch.setitem(sys.modules, "openwakeword.model", NS(Model=FakeModel))
+    monkeypatch.setitem(sys.modules, "openwakeword.utils", NS(
+        download_models=lambda model_names=None: downloads.append(model_names)
+    ))
+
+    detector = OpenWakeWordDetector()
+
+    assert detector.is_available is True
+    assert attempts["n"] == 2
+    assert downloads == [["hey_jarvis_v0.1"]]
+
+
 def test_wake_result_defaults():
     result = WakeResult(detected=True)
     assert result.remainder == ""

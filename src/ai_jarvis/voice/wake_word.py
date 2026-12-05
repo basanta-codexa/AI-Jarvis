@@ -45,13 +45,25 @@ class OpenWakeWordDetector:
         self.is_available = False
         self.unavailable_reason = ""
         try:
-            from openwakeword.model import Model
-            self._model = Model(
-                wakeword_models=[model_name], inference_framework="onnx"
-            )
+            self._model = self._load_model(model_name)
             self.is_available = True
         except Exception as exc:  # ImportError, missing model file, etc.
             self.unavailable_reason = f"openWakeWord unavailable ({exc})"
+
+    @staticmethod
+    def _load_model(model_name: str):
+        """Construct the ONNX model, downloading it once if the file is missing."""
+        from openwakeword.model import Model
+        try:
+            return Model(wakeword_models=[model_name], inference_framework="onnx")
+        except Exception:
+            from openwakeword.utils import download_models
+            versioned = (
+                model_name if re.search(r"_v\d+$", model_name)
+                else f"{model_name}_v0.1"
+            )
+            download_models(model_names=[versioned])
+            return Model(wakeword_models=[model_name], inference_framework="onnx")
 
     def reset(self) -> None:
         self._buffer = np.empty(0, dtype=np.int16)
