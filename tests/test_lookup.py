@@ -100,6 +100,8 @@ def test_wikipedia_search_returns_clean_titles_and_snippets():
     result = wikipedia_search("AI & machine learning", opener=opener)
 
     assert "Artificial intelligence: AI & machine learning" in result
+    assert "https://en.wikipedia.org/wiki/Artificial_intelligence" in result
+    assert "https://en.wikipedia.org/wiki/Machine_learning" in result
     assert "Machine learning: A field of study." in result
     assert "<span" not in result
     assert "srsearch=AI+%26+machine+learning" in seen[0][0].full_url

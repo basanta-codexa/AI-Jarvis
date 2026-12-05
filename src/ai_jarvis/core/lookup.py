@@ -108,7 +108,10 @@ def wikipedia_search(
             snippet = " ".join(snippet.split())
             if len(snippet) > 240:
                 snippet = snippet[:240].rsplit(" ", 1)[0] + "…"
-            lines.append(f"{title}: {snippet}" if snippet else title)
+            url = "https://en.wikipedia.org/wiki/" + urllib.parse.quote(
+                title.replace(" ", "_")
+            )
+            lines.append(f"{title}: {snippet} ({url})" if snippet else f"{title} ({url})")
         return "\n".join(lines) or None
     except Exception:
         return None
