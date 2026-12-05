@@ -170,6 +170,34 @@ def test_wait_for_wake_word_respects_stop_and_zero_timeout(monkeypatch):
     assert timed_out.calls == 0
 
 
+def test_wait_for_wake_word_reports_stream_errors(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    class BrokenStream:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, block_size):
+            raise RuntimeError("device unplugged")
+
+    class FakeDetector:
+        FRAME_SAMPLES = 1280
+        is_available = True
+
+        def feed(self, frame):
+            return False
+
+    monkeypatch.setattr(stt, "sd", NS(InputStream=lambda **kwargs: BrokenStream()))
+    instance = make_stt_instance()
+
+    assert instance.wait_for_wake_word(FakeDetector()) is False
+    assert "Wake-word error" in instance.last_error
+    assert instance.unavailable_reason == instance.last_error
+
+
 def test_capture_waits_for_speech_and_gives_up_quietly(monkeypatch):
     monkeypatch.setattr(stt, "STT_TIMEOUT", 0.15)   # shrink the wait — no real-time delay
     instance = make_stt_instance()
