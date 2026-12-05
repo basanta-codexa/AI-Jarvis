@@ -41,6 +41,17 @@ def test_speech_timeout_has_a_floor_for_short_text():
     assert _speech_timeout("hi") >= 30
 
 
+def test_wait_idle_blocks_until_speech_done(monkeypatch):
+    spoken = []
+    tts = make_tts(monkeypatch, lambda self, text: spoken.append(text))
+
+    tts.speak("Yes, sir?")
+    tts.wait_idle()
+
+    assert spoken == ["Yes, sir?"]
+    tts.shutdown()
+
+
 def test_on_idle_fires_when_queue_drains(monkeypatch):
     spoken = []
     tts = make_tts(monkeypatch, lambda self, text: spoken.append(text))

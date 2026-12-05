@@ -79,6 +79,14 @@ class TTS:
             return
         self._queue.put(cleaned)
 
+    def wait_idle(self) -> None:
+        """Block until every queued utterance has finished speaking.
+
+        Used by the wake-word flow so the microphone only opens after the
+        "Yes, sir?" acknowledgement has finished (no self-hearing).
+        """
+        self._queue.join()
+
     def _run(self):
         """Worker thread: pulls from queue and speaks each item."""
         while True:
