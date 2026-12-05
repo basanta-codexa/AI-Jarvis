@@ -145,6 +145,36 @@ def test_service_transcript_loop_wake_only():
     assert result.remainder == ""
 
 
+def test_service_transcript_loop_stops_on_mic_error():
+    class ErrorSTT(FakeTranscriptSTT):
+        def listen(self):
+            self.last_error = "Speech service unreachable — check internet"
+            return None
+
+    service = WakeWordService(ErrorSTT([]), detector=None, backend="transcript")
+    result = service.wait()
+
+    assert result.detected is False
+    assert "Speech service unreachable" in result.error
+
+
+def test_service_openwakeword_only_reports_unavailable():
+    unavailable = OpenWakeWordDetector.__new__(OpenWakeWordDetector)
+    unavailable.is_available = False
+    unavailable.backend_name = "openwakeword"
+    unavailable.unavailable_reason = "openWakeWord unavailable (no model)"
+    service = WakeWordService(
+        FakeTranscriptSTT([]), detector=unavailable, backend="openwakeword"
+    )
+
+    result = service.wait()
+
+    assert service.is_available is False
+    assert result.detected is False
+    assert result.backend == "openwakeword"
+    assert "openWakeWord unavailable" in result.error
+
+
 def test_wake_result_defaults():
     result = WakeResult(detected=True)
     assert result.remainder == ""
