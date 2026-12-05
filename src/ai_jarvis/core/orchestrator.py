@@ -281,12 +281,19 @@ class JarvisOrchestrator:
                             json.dumps(arguments, sort_keys=True, default=str),
                         )
                         if key in executed:
+                            self.on_message(
+                                "system",
+                                f"Tool skipped (duplicate): {call.function.name}",
+                            )
                             result = (
                                 "Skipped: identical tool call already "
                                 "executed in this request."
                             )
                         else:
                             executed.add(key)
+                            self.on_message(
+                                "system", f"Tool executed: {call.function.name}"
+                            )
                             result = tools.dispatch(call.function.name, arguments)
                         messages.append({
                             "role": "tool",

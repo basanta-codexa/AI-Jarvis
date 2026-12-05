@@ -303,6 +303,12 @@ def test_ai_fallback_chains_two_tool_rounds(monkeypatch):
     assert answer.startswith("Done:")
     assert order == [("find", "maheswar"), ("send", "good morning")]
     assert len(calls) == 3
+    system_notes = [
+        call.args for call in orchestrator.on_message.call_args_list
+        if call.args and call.args[0] == "system"
+    ]
+    assert ("system", "Tool executed: whatsapp_find") in system_notes
+    assert ("system", "Tool executed: whatsapp_send") in system_notes
 
 
 def test_ai_fallback_never_executes_identical_tool_call_twice(monkeypatch):
@@ -330,6 +336,12 @@ def test_ai_fallback_never_executes_identical_tool_call_twice(monkeypatch):
         m for m in calls[-1]["messages"] if m.get("role") == "tool"
     ]
     assert any("Skipped" in m["content"] for m in tool_messages)
+    system_notes = [
+        call.args for call in orchestrator.on_message.call_args_list
+        if call.args and call.args[0] == "system"
+    ]
+    assert ("system", "Tool executed: remember_fact") in system_notes
+    assert ("system", "Tool skipped (duplicate): remember_fact") in system_notes
 
 
 def test_ai_fallback_adds_wikipedia_reference_for_lookup_questions(monkeypatch):
