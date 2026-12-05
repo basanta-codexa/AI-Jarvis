@@ -70,6 +70,15 @@ def test_wait_idle_blocks_until_speech_done(monkeypatch):
     tts.shutdown()
 
 
+def test_wait_idle_with_empty_queue_returns_immediately(monkeypatch):
+    tts = make_tts(monkeypatch, lambda self, text: None)
+
+    tts.wait_idle()  # must not hang
+
+    assert tts.is_speaking is False
+    tts.shutdown()
+
+
 def test_on_idle_fires_when_queue_drains(monkeypatch):
     spoken = []
     tts = make_tts(monkeypatch, lambda self, text: spoken.append(text))
