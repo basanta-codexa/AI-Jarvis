@@ -427,6 +427,28 @@ def test_ai_fallback_tolerates_unknown_tool_name(monkeypatch):
     assert "Unknown tool: fly_to_moon" in tool_messages[0]["content"]
 
 
+def test_ai_fallback_stops_after_two_tool_rounds(monkeypatch):
+    calls = _patch_sequential_client(monkeypatch, [
+        _tool_response("c1", "remember_fact", '{"fact": "a"}'),
+        _tool_response("c2", "remember_fact", '{"fact": "b"}'),
+        _tool_response("c3", "remember_fact", '{"fact": "c"}'),  # never final
+    ])
+    handler = Mock(return_value="ok")
+    registry = ToolRegistry()
+    registry.register(ToolSpec("remember_fact", "Save fact.", {}, handler))
+    orchestrator = make_orchestrator()
+    orchestrator.tools = registry
+    orchestrator._offline_response = Mock(return_value="Offline cap.")
+
+    answer = asyncio.run(orchestrator._ai_fallback("keep saving facts"))
+
+    # Third request still only wants another tool: cap stops the loop and
+    # the deterministic offline fallback answers instead of spinning.
+    assert answer == "Offline cap."
+    assert handler.call_count == 2
+    assert len(calls) == 3
+
+
 def test_ai_fallback_adds_wikipedia_reference_for_lookup_questions(monkeypatch):
     create = _patch_async_client(monkeypatch)
     looked_up = []
