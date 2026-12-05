@@ -34,6 +34,25 @@ def test_dispatch_calls_handler_with_arguments():
     assert registry.dispatch("add", {"a": 2, "b": 3}) == "5"
 
 
+def test_dispatch_enforces_per_tool_timeout_budget():
+    import time
+
+    registry = ToolRegistry()
+
+    def slow():
+        time.sleep(0.3)
+        return "too late"
+
+    registry.register(ToolSpec("slow", "Sleeps.", {}, slow, timeout_s=0.05))
+
+    started = time.monotonic()
+    result = registry.dispatch("slow")
+    elapsed = time.monotonic() - started
+
+    assert "timed out" in result
+    assert elapsed < 0.3
+
+
 def test_dispatch_never_raises_for_unknown_tool_or_bad_arguments():
     registry = ToolRegistry()
     registry.register(ToolSpec(

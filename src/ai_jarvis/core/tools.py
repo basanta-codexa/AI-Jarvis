@@ -5,6 +5,7 @@ chat-completions request happens in the next step.
 """
 from __future__ import annotations
 
+import concurrent.futures
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable
@@ -16,6 +17,7 @@ class ToolSpec:
     description: str
     parameters: dict
     handler: Callable[..., str]
+    timeout_s: float | None = None   # optional per-tool execution budget
 
 
 class ToolRegistry:
@@ -47,8 +49,19 @@ class ToolRegistry:
         spec = self._tools.get(name)
         if spec is None:
             return f"Unknown tool: {name}"
+        args = arguments or {}
         try:
-            return str(spec.handler(**(arguments or {})))
+            if spec.timeout_s is None:
+                return str(spec.handler(**args))
+            executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+            try:
+                future = executor.submit(spec.handler, **args)
+                return str(future.result(timeout=spec.timeout_s))
+            except concurrent.futures.TimeoutError:
+                return f"Tool {name} timed out after {spec.timeout_s:g}s"
+            finally:
+                # Do not join a stuck worker; let it finish in background.
+                executor.shutdown(wait=False)
         except Exception as exc:
             return f"Tool {name} failed: {type(exc).__name__}: {exc}"
 
@@ -164,7 +177,7 @@ def build_default_registry(orchestrator) -> ToolRegistry:
     registry.register(ToolSpec(
         "get_system_status", "Report CPU, memory and battery usage.",
         {"type": "object", "properties": {}},
-        get_system_status,
+        get_system_status, timeout_s=10,
     ))
     registry.register(ToolSpec(
         "open_target", "Open an approved app or website on the user's machine.",
@@ -183,11 +196,12 @@ def build_default_registry(orchestrator) -> ToolRegistry:
     registry.register(ToolSpec(
         "whatsapp_find", "Find a person's chat in WhatsApp so a message can be sent.",
         _string_arg("name", "The contact name, e.g. 'Siba Prasada Padhi'."),
-        whatsapp_find,
+        whatsapp_find, timeout_s=30,
     ))
     registry.register(ToolSpec(
         "whatsapp_send", "Send a message in the currently open WhatsApp chat.",
         _string_arg("message", "The message text to send."), whatsapp_send,
+        timeout_s=30,
     ))
     registry.register(ToolSpec(
         "whatsapp_close", "Close WhatsApp Desktop.",
