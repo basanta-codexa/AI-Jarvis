@@ -123,12 +123,13 @@ python -m pytest
 
 - Conversation history lives in `data/conversation.json` and the optional vector DB in `data/chroma_db/` — both are excluded from git and never leave your machine. Delete the `data/` directory to erase everything.
 - Voice phrases are sent to Google Web Speech for transcription. If that is unacceptable, use the text input or `--cli`; nothing else is transmitted except your AI provider requests.
+- Wake-word mode is opt-in (`WAKE` button / `--wake` / `WAKE_WORD_ENABLED`). With the `transcript` backend it sends short audio clips to Google Web Speech while it listens for the phrase; with `openwakeword` installed (`.[voice]`) detection runs locally and only post-wake commands are transcribed.
 - No telemetry, no analytics, no background network calls beyond the above.
 
 ## Limitations
 
 - Native TTS is Windows-only (PowerShell System.Speech); other platforms get silent text responses.
-- No wake word — after JARVIS speaks, the microphone arms itself for 5 seconds and disarms on silence; click the reactor or the mic button to override.
+- Wake word is opt-in and shares the microphone with push-to-talk: while JARVIS is speaking or processing, passive wake detection pauses; click the reactor or the mic button to override at any time. The openWakeWord model download happens on first use of the `.[voice]` extra.
 - Commands are limited to a whitelist of apps/websites (by design; no arbitrary shell access).
 - Semantic memory needs the optional `.[vector]` extra (ChromaDB); embeddings are computed locally by ChromaDB's default model, with no separate download.
 
