@@ -140,6 +140,36 @@ def test_wait_for_wake_word_returns_true_on_detection(monkeypatch):
     assert any(call.args[0] > 0.5 for call in instance.on_volume.call_args_list)
 
 
+def test_wait_for_wake_word_respects_stop_and_zero_timeout(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    class FakeDetector:
+        FRAME_SAMPLES = 1280
+        is_available = True
+
+        def __init__(self):
+            self.calls = 0
+
+        def feed(self, frame):
+            self.calls += 1
+            return True
+
+    monkeypatch.setattr(stt, "sd", NS(
+        InputStream=lambda **kwargs: FakeStream([2000] * 10)
+    ))
+    instance = make_stt_instance()
+
+    stopped = FakeDetector()
+    assert instance.wait_for_wake_word(
+        stopped, should_continue=lambda: False
+    ) is False
+    assert stopped.calls == 0
+
+    timed_out = FakeDetector()
+    assert instance.wait_for_wake_word(timed_out, timeout_s=0) is False
+    assert timed_out.calls == 0
+
+
 def test_capture_waits_for_speech_and_gives_up_quietly(monkeypatch):
     monkeypatch.setattr(stt, "STT_TIMEOUT", 0.15)   # shrink the wait — no real-time delay
     instance = make_stt_instance()
