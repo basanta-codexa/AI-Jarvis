@@ -233,6 +233,15 @@ def test_maybe_auto_wake_skips_when_already_enabled(monkeypatch):
     gui._toggle_wake.assert_not_called()
 
 
+def test_wake_display_formats_phrase(monkeypatch):
+    gui = _wake_gui()
+    monkeypatch.setattr(gui_module, "WAKE_WORD_PHRASE", "hey jarvis")
+    assert gui._wake_display() == "Hey JARVIS"
+
+    monkeypatch.setattr(gui_module, "WAKE_WORD_PHRASE", "hey computer")
+    assert gui._wake_display() == "Hey Computer"
+
+
 def test_status_line_notes_missing_mic_and_basic_memory():
     line = status_line(make_status("offline", "offline", "offline"))
     assert "no mic" in line
