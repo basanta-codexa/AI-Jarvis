@@ -93,6 +93,9 @@ def make_orchestrator():
                 _handle_list=lambda text: SimpleNamespace(response="2 pending tasks"),
                 _handle_complete=lambda text: SimpleNamespace(response=f"done via {text}"),
             ),
+            "vision": SimpleNamespace(
+                _handle_screenshot=lambda text: SimpleNamespace(response="Screenshot saved."),
+            ),
         }),
         request_shutdown=False,
     )
@@ -106,7 +109,7 @@ def test_default_registry_exposes_expected_capabilities():
         "get_system_status", "open_target", "search_web",
         "add_task", "list_tasks", "complete_task",
         "whatsapp_open", "whatsapp_find", "whatsapp_send", "whatsapp_close",
-        "request_shutdown",
+        "take_screenshot", "request_shutdown",
     ]
     assert all(schema["function"]["parameters"]["type"] == "object" for schema in registry.schemas())
 
@@ -146,6 +149,11 @@ def test_task_tools_delegate_to_the_skill():
     )
     assert registry.approval_required("complete_task") is True
     assert registry.approval_required("add_task") is False
+
+
+def test_screenshot_tool_delegates_to_vision_skill():
+    registry = build_default_registry(make_orchestrator())
+    assert registry.dispatch("take_screenshot") == "Screenshot saved."
 
 
 def test_whatsapp_tools_delegate_to_the_skill():

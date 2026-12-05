@@ -182,6 +182,12 @@ def build_default_registry(orchestrator) -> ToolRegistry:
             return "WhatsApp control is unavailable."
         return skill._handle_close("close whatsapp").response
 
+    def take_screenshot() -> str:
+        skill = orchestrator.plugins.skills.get("vision")
+        if skill is None:
+            return "Screenshot capture is unavailable."
+        return skill._handle_screenshot("take a screenshot").response
+
     def request_shutdown() -> str:
         orchestrator.request_shutdown = True
         return "Shutdown requested."
@@ -257,6 +263,10 @@ def build_default_registry(orchestrator) -> ToolRegistry:
     registry.register(ToolSpec(
         "whatsapp_close", "Close WhatsApp Desktop.",
         {"type": "object", "properties": {}}, whatsapp_close,
+    ))
+    registry.register(ToolSpec(
+        "take_screenshot", "Capture a screenshot of the screen and save it as a PNG.",
+        {"type": "object", "properties": {}}, take_screenshot, timeout_s=30,
     ))
     registry.register(ToolSpec(
         "request_shutdown", "Shut down the assistant when the user asks to exit.",
