@@ -21,6 +21,18 @@ def test_clean_for_speech_removes_dashes_and_markdown():
     assert result2 == "Hello World."
 
 
+def test_clean_for_speech_strips_emoji():
+    assert _clean_for_speech("Hello 😄 sir ✅") == "Hello sir"
+    assert _clean_for_speech("😄") == ""
+
+
+def test_speak_queues_nothing_for_emoji_only(monkeypatch):
+    tts = make_tts(monkeypatch, lambda self, text: None)
+    tts.speak("😄")
+    assert tts._queue.empty()
+    tts.shutdown()
+
+
 def test_speak_queues_cleaned_text(monkeypatch):
     tts = make_tts(monkeypatch, lambda self, text: None)
     tts.speak("A\n• B\n---")

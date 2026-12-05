@@ -26,6 +26,7 @@ def _clean_for_speech(text: str) -> str:
     text = re.sub(r"^\s*[-*•]\s+", "", text, flags=re.MULTILINE)  # bullets
     text = re.sub(r"^\s*#{1,6}\s*", "", text, flags=re.MULTILINE)  # headers
     text = re.sub(r"[`*_~]", "", text)                          # emphasis markers
+    text = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]", "", text)  # emoji
     text = re.sub(r"\s+", " ", text)
     return text.strip()
 
