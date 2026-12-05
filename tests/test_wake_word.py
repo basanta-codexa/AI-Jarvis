@@ -1,4 +1,11 @@
-from ai_jarvis.voice.wake_word import parse_wake_command
+from ai_jarvis.voice.wake_word import WakeResult, parse_wake_command
+
+
+def test_wake_result_defaults():
+    result = WakeResult(detected=True)
+    assert result.remainder == ""
+    assert result.backend == "transcript"
+    assert result.error is None
 
 
 def test_parse_exact_wake_phrase_only():

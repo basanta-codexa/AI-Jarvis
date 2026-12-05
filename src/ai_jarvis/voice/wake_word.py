@@ -10,6 +10,17 @@ the service are layered on top in following commits.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class WakeResult:
+    """Outcome of one wake-word wait."""
+
+    detected: bool
+    remainder: str = ""
+    backend: str = "transcript"
+    error: str | None = None
 
 
 def _normalize(text: str) -> str:
