@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 import threading
+import time
 import tkinter as tk
 
 import customtkinter as ctk
@@ -22,7 +23,7 @@ from ai_jarvis.config.settings import (
     COLOR_BG_DEEP, COLOR_BG_SURFACE, COLOR_BG_GLASS, COLOR_ACCENT,
     COLOR_ACCENT_DIM, COLOR_ACCENT_RED, COLOR_TEXT_PRIMARY,
     COLOR_TEXT_SECONDARY, COLOR_TEXT_DIM, COLOR_SUCCESS, COLOR_WARNING,
-    WINDOW_TITLE, WINDOW_WIDTH, WINDOW_HEIGHT, THEME,
+    WINDOW_TITLE, WINDOW_WIDTH, WINDOW_HEIGHT, THEME, WAKE_WORD_PHRASE,
     FONT_UI, FONT_MONO_SMALL, USER_NAME, JARVIS_NAME,
 )
 
@@ -80,6 +81,9 @@ class JarvisGUI:
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
         self._listening = False
+        self._wake_enabled = False
+        self._busy = False
+        self._wake_thread = None
         self._pulse = 0.0
         self._placeholder = None
 
@@ -212,6 +216,14 @@ class JarvisGUI:
             command=self._toggle_mic,
         )
         self.mic_btn.pack(side="left", padx=(8, 0))
+
+        self.wake_btn = ctk.CTkButton(
+            bar, text="WAKE", width=70, height=44, corner_radius=22,
+            font=FONT_MONO_SMALL,
+            fg_color=COLOR_ACCENT_DIM, hover_color=COLOR_BG_GLASS,
+            command=self._toggle_wake,
+        )
+        self.wake_btn.pack(side="left", padx=(8, 0))
 
     # ─────────────────────────────────────────────────────────────
     #  Orb — a clean, minimal concentric ring that breathes gently
@@ -362,6 +374,92 @@ class JarvisGUI:
         self.mic_btn.configure(text="STOP", fg_color=COLOR_ACCENT_RED)
         self.caption_var.set("Listening… say something")
         threading.Thread(target=self._listen_loop, daemon=True).start()
+
+    def _wake_display(self) -> str:
+        return WAKE_WORD_PHRASE.title().replace("Jarvis", "JARVIS")
+
+    def _toggle_wake(self):
+        if self._wake_enabled:
+            self._disable_wake("Wake word off. Click MIC or tap the orb to talk.")
+            return
+        if not getattr(self.orch, "wake_word_available", False):
+            reason = getattr(self.orch, "wake_word_unavailable_reason", "unavailable")
+            self.caption_var.set(f"Wake word unavailable — {reason}")
+            return
+        setter = getattr(self.orch, "set_wake_word_enabled", None)
+        if callable(setter) and not setter(True):
+            reason = getattr(self.orch, "wake_word_unavailable_reason", "unavailable")
+            self.caption_var.set(f"Wake word unavailable — {reason}")
+            return
+        self._wake_enabled = True
+        self.wake_btn.configure(text="WAKE", fg_color=COLOR_ACCENT_RED)
+        self.caption_var.set(f"Say '{self._wake_display()}'…")
+        self._ensure_wake_loop()
+
+    def _disable_wake(self, caption: str | None = None):
+        self._wake_enabled = False
+        setter = getattr(self.orch, "set_wake_word_enabled", None)
+        if callable(setter):
+            try:
+                setter(False)
+            except Exception:
+                pass
+        wake_btn = getattr(self, "wake_btn", None)
+        if wake_btn is not None:
+            wake_btn.configure(text="WAKE", fg_color=COLOR_ACCENT_DIM)
+        if caption:
+            self.caption_var.set(caption)
+
+    def _ensure_wake_loop(self):
+        if not self._wake_enabled:
+            return
+        if self._wake_thread is not None and self._wake_thread.is_alive():
+            return
+        self._wake_thread = threading.Thread(target=self._wake_loop, daemon=True)
+        self._wake_thread.start()
+
+    def _wake_loop(self):
+        """Passive 'Hey JARVIS' waiting; hands commands to the normal flow."""
+        while self._wake_enabled and not getattr(self, "_closing", False):
+            if self._busy or self._listening:
+                time.sleep(0.25)
+                continue
+            result = self.orch.wait_for_wake_word(
+                should_continue=lambda: (
+                    self._wake_enabled
+                    and not self._listening
+                    and not self._busy
+                    and not getattr(self, "_closing", False)
+                )
+            )
+            if not result.detected:
+                if result.error:
+                    self._safe_after(
+                        0, self._disable_wake,
+                        f"Wake word unavailable — {result.error}",
+                    )
+                break
+            if result.remainder:
+                self._safe_after(0, self.caption_var.set, "Thinking…")
+                self._safe_after(0, self._send, result.remainder)
+                continue
+            # Wake phrase only: acknowledge, wait for speech to finish,
+            # then capture the follow-up command in this same thread.
+            self._safe_after(0, self.caption_var.set, "Yes? I'm listening…")
+            try:
+                self.orch.tts.speak(f"Yes, {USER_NAME}?")
+                self.orch.tts.wait_idle()
+            except Exception:
+                pass
+            if not self._wake_enabled or getattr(self, "_closing", False):
+                break
+            try:
+                text = self.orch.stt.listen()
+            except Exception:
+                text = None
+            if text:
+                self._safe_after(0, self.caption_var.set, "Thinking…")
+                self._safe_after(0, self._send, text)
 
     def _auto_listen(self):
         """Hands-free: after JARVIS finishes speaking, listen for a follow-up."""

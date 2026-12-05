@@ -92,6 +92,48 @@ def test_status_line_reports_stored_fact_count():
     assert "fact" not in status_line(make_status(facts=0))
 
 
+def _wake_gui(available=True):
+    from types import SimpleNamespace
+
+    gui = _gui_with_fake_root()
+    gui._listening = False
+    gui._wake_enabled = False
+    gui._busy = False
+    gui._wake_thread = None
+    gui.caption_var = SimpleNamespace(set=Mock())
+    gui.wake_btn = SimpleNamespace(configure=Mock())
+    gui.orch = SimpleNamespace(
+        wake_word_available=available,
+        wake_word_unavailable_reason="no microphone",
+        set_wake_word_enabled=Mock(return_value=available),
+    )
+    gui._ensure_wake_loop = Mock()
+    return gui
+
+
+def test_toggle_wake_refuses_when_unavailable():
+    gui = _wake_gui(available=False)
+
+    gui._toggle_wake()
+
+    assert gui._wake_enabled is False
+    gui.orch.set_wake_word_enabled.assert_not_called()
+    assert "unavailable" in gui.caption_var.set.call_args.args[0]
+
+
+def test_toggle_wake_enables_and_disables():
+    gui = _wake_gui(available=True)
+
+    gui._toggle_wake()
+    assert gui._wake_enabled is True
+    gui.orch.set_wake_word_enabled.assert_called_with(True)
+    gui._ensure_wake_loop.assert_called_once_with()
+
+    gui._toggle_wake()
+    assert gui._wake_enabled is False
+    gui.orch.set_wake_word_enabled.assert_called_with(False)
+
+
 def test_status_line_notes_missing_mic_and_basic_memory():
     line = status_line(make_status("offline", "offline", "offline"))
     assert "no mic" in line
