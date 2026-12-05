@@ -129,6 +129,31 @@ def build_default_registry(orchestrator) -> ToolRegistry:
             return "Web search is unavailable."
         return skill._handle_search(f"search for {query.strip()}").response
 
+    def add_task(title: str, due_at: str | None = None) -> str:
+        if not title or not title.strip():
+            return "What task should I add?"
+        skill = orchestrator.plugins.skills.get("tasks")
+        if skill is None:
+            return "Task management is unavailable."
+        text = f"add task {title.strip()}"
+        if due_at and str(due_at).strip():
+            text += f" due {str(due_at).strip()}"
+        return skill._handle_add(text).response
+
+    def list_tasks() -> str:
+        skill = orchestrator.plugins.skills.get("tasks")
+        if skill is None:
+            return "Task management is unavailable."
+        return skill._handle_list("list my tasks").response
+
+    def complete_task(title: str) -> str:
+        if not title or not title.strip():
+            return "Which task should I complete?"
+        skill = orchestrator.plugins.skills.get("tasks")
+        if skill is None:
+            return "Task management is unavailable."
+        return skill._handle_complete(f"complete task {title.strip()}").response
+
     def whatsapp_open() -> str:
         skill = orchestrator.plugins.skills.get("whatsapp")
         if skill is None:
@@ -193,6 +218,27 @@ def build_default_registry(orchestrator) -> ToolRegistry:
         "search_web", "Open a web search for a query in the user's browser.",
         _string_arg("query", "What to search for."),
         search_web,
+    ))
+    registry.register(ToolSpec(
+        "add_task", "Add a task for the user, optionally with a due date.",
+        {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "description": "Task title, e.g. 'buy milk'."},
+                "due_at": {"type": "string", "description": "Optional due date, e.g. 'tomorrow' or '2026-12-31'."},
+            },
+            "required": ["title"],
+        },
+        add_task,
+    ))
+    registry.register(ToolSpec(
+        "list_tasks", "List the user's pending tasks.",
+        {"type": "object", "properties": {}}, list_tasks,
+    ))
+    registry.register(ToolSpec(
+        "complete_task", "Mark one of the user's tasks complete by title.",
+        _string_arg("title", "Task title to complete, e.g. 'buy milk'."),
+        complete_task, requires_approval=True,
     ))
     registry.register(ToolSpec(
         "whatsapp_open", "Open WhatsApp Desktop on the user's machine.",

@@ -88,6 +88,11 @@ def make_orchestrator():
             "web": SimpleNamespace(
                 _handle_search=lambda text: SimpleNamespace(response=f"Searching: {text}"),
             ),
+            "tasks": SimpleNamespace(
+                _handle_add=lambda text: SimpleNamespace(response=f"added via {text}"),
+                _handle_list=lambda text: SimpleNamespace(response="2 pending tasks"),
+                _handle_complete=lambda text: SimpleNamespace(response=f"done via {text}"),
+            ),
         }),
         request_shutdown=False,
     )
@@ -99,6 +104,7 @@ def test_default_registry_exposes_expected_capabilities():
     assert registry.names() == [
         "get_time", "get_date", "remember_fact", "recall_facts",
         "get_system_status", "open_target", "search_web",
+        "add_task", "list_tasks", "complete_task",
         "whatsapp_open", "whatsapp_find", "whatsapp_send", "whatsapp_close",
         "request_shutdown",
     ]
@@ -125,6 +131,21 @@ def test_open_and_search_tools_delegate_to_existing_skills():
     assert registry.dispatch("search_web", {"query": "python"}) == "Searching: search for python"
     assert registry.dispatch("open_target", {"target": "   "}) == "No app or website was specified."
     assert registry.dispatch("search_web", {"query": ""}) == "No search query was provided."
+
+
+def test_task_tools_delegate_to_the_skill():
+    registry = build_default_registry(make_orchestrator())
+
+    assert registry.dispatch("add_task", {"title": "buy milk"}) == "added via add task buy milk"
+    assert registry.dispatch("add_task", {"title": "call mom", "due_at": "tomorrow"}) == (
+        "added via add task call mom due tomorrow"
+    )
+    assert registry.dispatch("list_tasks") == "2 pending tasks"
+    assert registry.dispatch("complete_task", {"title": "buy milk"}) == (
+        "done via complete task buy milk"
+    )
+    assert registry.approval_required("complete_task") is True
+    assert registry.approval_required("add_task") is False
 
 
 def test_whatsapp_tools_delegate_to_the_skill():
