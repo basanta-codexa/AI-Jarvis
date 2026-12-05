@@ -89,8 +89,10 @@ class STT:
             with sd.InputStream(
                 samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=BLOCK,
             ) as stream:
-                threshold = self._calibrate(stream, force=True)
+                threshold, pre_frames = self._calibrate_with_frames(stream, force=True)
                 frames = self._capture_phrase(stream, threshold)
+                if pre_frames:
+                    frames = pre_frames + frames
         except Exception as e:
             self._cached_threshold = None              # recalibrate next time
             self._unavailable_reason = f"Microphone error ({e})"
@@ -147,19 +149,32 @@ class STT:
             pass
 
     def _calibrate(self, stream, force: bool = False) -> float:
-        """Measure the current room noise before each listen.
+        threshold, _ = self._calibrate_with_frames(stream, force=force)
+        return threshold
+
+    def _calibrate_with_frames(self, stream, force: bool = False):
+        """Measure room noise before each listen.
 
         A stale threshold is the usual cause of "I have to shout" / "it fires
         too early", so calibration is refreshed every time unless a cached
-        value is explicitly reused.
+        value is explicitly reused. Returns (threshold, pre_frames) where
+        pre_frames are calibration blocks that already contain ongoing
+        speech — otherwise the first ~0.6s of an utterance is silently
+        discarded while calibrating (observed in live wake tests).
         """
         if self._cached_threshold is not None and not force:
-            return self._cached_threshold
-        noise = [
-            _rms(stream.read(BLOCK)[0]) for _ in range(CALIBRATION_BLOCKS)
-        ]
-        self._cached_threshold = max(NOISE_FLOOR, float(np.median(noise)) * NOISE_MULTIPLIER)
-        return self._cached_threshold
+            return self._cached_threshold, []
+        blocks = [stream.read(BLOCK)[0] for _ in range(CALIBRATION_BLOCKS)]
+        volumes = [_rms(block) for block in blocks]
+        self._cached_threshold = max(
+            NOISE_FLOOR, float(np.median(volumes)) * NOISE_MULTIPLIER
+        )
+        start = 0
+        for index, volume in enumerate(volumes):
+            if volume < self._cached_threshold:
+                start = index + 1
+        pre_frames = blocks[start:] if start < len(blocks) else []
+        return self._cached_threshold, pre_frames
 
     def _capture_phrase(self, stream, threshold: float) -> list[np.ndarray]:
         """Wait for speech to start, then record until silence."""

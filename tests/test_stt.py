@@ -210,6 +210,49 @@ def test_wait_for_wake_word_skips_stream_when_detector_unavailable(monkeypatch):
     opener.assert_not_called()
 
 
+def test_calibration_preserves_speech_that_starts_during_calibration():
+    instance = make_stt_instance()
+    stream = FakeStream([100] * 10 + [2000] * 10)
+
+    threshold, pre_frames = instance._calibrate_with_frames(stream, force=True)
+
+    assert threshold <= 2000
+    assert len(pre_frames) == 10
+    assert all(stt._rms(block) == 2000 for block in pre_frames)
+
+
+def test_listen_prepends_calibration_speech_frames(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    class FakeInputStream:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, block_size):
+            return np.zeros((block_size, 1), dtype=np.int16), False
+
+    monkeypatch.setattr(stt, "sd", NS(InputStream=FakeInputStream))
+    instance = make_stt_instance()
+    block = np.full((480, 1), 2000, dtype=np.int16)
+    instance._calibrate_with_frames = lambda stream, force=True: (
+        1000.0, [block] * 5,
+    )
+    instance._capture_phrase = lambda stream, threshold: [block] * 20
+    seen = {}
+    instance._transcribe = lambda audio: (
+        seen.setdefault("samples", len(audio.get_raw_data()) // 2) or "hello"
+    )
+
+    assert instance.listen() == "hello"
+    assert seen["samples"] == 25 * 480
+
+
 def test_capture_waits_for_speech_and_gives_up_quietly(monkeypatch):
     monkeypatch.setattr(stt, "STT_TIMEOUT", 0.15)   # shrink the wait — no real-time delay
     instance = make_stt_instance()
