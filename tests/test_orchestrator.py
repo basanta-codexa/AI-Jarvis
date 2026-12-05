@@ -9,6 +9,7 @@ from ai_jarvis.config import settings
 from ai_jarvis.core.orchestrator import JarvisOrchestrator
 from ai_jarvis.skills.base import SkillResult
 from ai_jarvis.core.tools import ToolRegistry, ToolSpec
+from ai_jarvis.voice.wake_word import WakeResult
 
 
 @pytest.fixture(autouse=True)
@@ -731,6 +732,37 @@ def test_offline_knowledge_base_uses_word_boundaries(monkeypatch):
     assert orchestrator._offline_response("tell me about javascript").startswith(
         "JavaScript powers"
     )
+
+
+def test_wait_for_wake_word_delegates_to_service():
+    orchestrator = make_orchestrator()
+    expected = WakeResult(True, "what time is it", "transcript")
+    orchestrator.wake_word_service = SimpleNamespace(
+        wait=Mock(return_value=expected),
+        is_available=True,
+        backend_name="transcript",
+        unavailable_reason="",
+    )
+    cont = lambda: True
+
+    result = orchestrator.wait_for_wake_word(should_continue=cont, timeout_s=9)
+
+    assert result is expected
+    orchestrator.wake_word_service.wait.assert_called_once_with(
+        should_continue=cont, timeout_s=9
+    )
+    assert orchestrator.wake_word_available is True
+    assert orchestrator.wake_word_backend == "transcript"
+
+
+def test_wait_for_wake_word_without_service_reports_unavailable():
+    orchestrator = make_orchestrator()  # __new__ — no wake service
+
+    result = orchestrator.wait_for_wake_word()
+
+    assert result.detected is False
+    assert result.backend == "unavailable"
+    assert orchestrator.wake_word_available is False
 
 
 def test_get_status_reports_actual_subsystem_availability():

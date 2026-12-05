@@ -20,7 +20,7 @@ from ai_jarvis.core.lookup import (
 from ai_jarvis.core.tools import ToolRegistry, build_default_registry
 from ai_jarvis.voice.tts import TTS
 from ai_jarvis.voice.stt import STT
-from ai_jarvis.voice.wake_word import WakeWordService
+from ai_jarvis.voice.wake_word import WakeResult, WakeWordService
 from ai_jarvis.config import settings
 
 
@@ -420,6 +420,30 @@ class JarvisOrchestrator:
     def process_sync(self, text: str) -> str:
         """Synchronous wrapper for process (for GUI callbacks)."""
         return asyncio.run(self.process(text))
+
+    @property
+    def wake_word_available(self) -> bool:
+        service = getattr(self, "wake_word_service", None)
+        return bool(service is not None and service.is_available)
+
+    @property
+    def wake_word_backend(self) -> str:
+        service = getattr(self, "wake_word_service", None)
+        return service.backend_name if service is not None else "unavailable"
+
+    @property
+    def wake_word_unavailable_reason(self) -> str:
+        service = getattr(self, "wake_word_service", None)
+        if service is None:
+            return "wake word service unavailable"
+        return service.unavailable_reason
+
+    def wait_for_wake_word(self, should_continue=None, timeout_s=None) -> WakeResult:
+        """Block until the wake phrase is heard (see WakeWordService.wait)."""
+        service = getattr(self, "wake_word_service", None)
+        if service is None:
+            return WakeResult(False, "", "unavailable", "wake word service unavailable")
+        return service.wait(should_continue=should_continue, timeout_s=timeout_s)
 
     def get_status(self) -> dict:
         """Get system status for UI display."""
