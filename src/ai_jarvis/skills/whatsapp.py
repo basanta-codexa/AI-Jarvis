@@ -119,6 +119,8 @@ class WhatsAppSkill(BaseSkill):
         """
         is_message_form = bool(re.match(r"^\s*message\b", text, re.IGNORECASE))
         body = re.sub(r"^\s*(?:send|message)\b", "", text, flags=re.IGNORECASE).strip()
+        # Trailing dangling "to" ("send a message to") is not a recipient.
+        body = re.sub(r"\s+to\s*$", "", body, flags=re.IGNORECASE).strip()
         recipient = None
         if is_message_form and " to " not in body.lower():
             # "message maheswar good morning" — first word is the contact.
