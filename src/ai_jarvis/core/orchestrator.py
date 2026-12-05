@@ -443,6 +443,8 @@ class JarvisOrchestrator:
         service = getattr(self, "wake_word_service", None)
         if service is None:
             return WakeResult(False, "", "unavailable", "wake word service unavailable")
+        if timeout_s is None:
+            timeout_s = settings.WAKE_WORD_TIMEOUT or None  # 0 = indefinite
         return service.wait(should_continue=should_continue, timeout_s=timeout_s)
 
     def set_wake_word_enabled(self, enabled: bool) -> bool:

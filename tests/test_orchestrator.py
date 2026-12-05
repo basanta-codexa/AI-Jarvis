@@ -755,6 +755,21 @@ def test_wait_for_wake_word_delegates_to_service():
     assert orchestrator.wake_word_backend == "transcript"
 
 
+def test_wait_for_wake_word_uses_settings_timeout_by_default(monkeypatch):
+    orchestrator = make_orchestrator()
+    orchestrator.wake_word_service = SimpleNamespace(
+        wait=Mock(return_value=WakeResult(False)),
+    )
+
+    monkeypatch.setattr(settings, "WAKE_WORD_TIMEOUT", 7.0)
+    orchestrator.wait_for_wake_word()
+    assert orchestrator.wake_word_service.wait.call_args.kwargs["timeout_s"] == 7.0
+
+    monkeypatch.setattr(settings, "WAKE_WORD_TIMEOUT", 0.0)
+    orchestrator.wait_for_wake_word()
+    assert orchestrator.wake_word_service.wait.call_args.kwargs["timeout_s"] is None
+
+
 def test_wait_for_wake_word_without_service_reports_unavailable():
     orchestrator = make_orchestrator()  # __new__ — no wake service
 
